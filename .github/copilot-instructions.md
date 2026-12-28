@@ -127,7 +127,7 @@ remove(@Param('id', ParseUUIDPipe) id: string) {
 - `npm run start:dev` — watch mode.
 - `npm run lint` — eslint with `--fix`.
 - `npm run test` / `npm run test:e2e` — unit / e2e specs.
-- `npm run migration:generate` / `npm run migration:run` — TypeORM migrations via `core/database/data-source.ts`.
+- `npm run migration:generate` / `npm run migration:run` — TypeORM migrations via `core/database/data-source.ts`. Pending migrations also run automatically when the API starts unless `DB_RUN_MIGRATIONS=false`.
 
 ## 13. What the Agent Should Never Do
 

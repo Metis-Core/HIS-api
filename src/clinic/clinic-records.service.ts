@@ -5,10 +5,10 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
-import { pageWindow, toPage } from 'common/pagination';
-import { containsPattern } from 'common/utils/like-pattern';
+import { Repository } from 'typeorm';
+import { paginate } from 'common/pagination';
 import { IPagination } from 'common/response-format';
+import { wherePatientMatches } from 'common/utils/query-list';
 import { interpretResult } from 'src/lab/results/interpret-result';
 import { patientContext } from 'src/lab/results/patient-context';
 import { validateResultData } from 'src/lab/results/validate-result-data';
@@ -86,16 +86,13 @@ export class ClinicRecordsService {
     return saved;
   }
 
-  async list(query: QueryClinicRecordsDto): Promise<IPagination<ClinicRecord>> {
-    const window = pageWindow(query);
+  list(query: QueryClinicRecordsDto): Promise<IPagination<ClinicRecord>> {
     const qb = this.records
       .createQueryBuilder('record')
       .leftJoinAndSelect('record.patient', 'patient')
       .leftJoinAndSelect('record.recordedBy', 'recordedBy')
       .orderBy('record.createdAt', 'DESC')
-      .addOrderBy('record.id', 'DESC')
-      .skip(window.skip)
-      .take(window.take);
+      .addOrderBy('record.id', 'DESC');
     if (query.patientId) {
       qb.andWhere('record.patientId = :patientId', {
         patientId: query.patientId,
@@ -113,20 +110,11 @@ export class ClinicRecordsService {
         to: query.to,
       });
     }
-    const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
-    words.forEach((word, index) => {
-      const param = `term${index}`;
-      qb.andWhere(
-        new Brackets((sub) => {
-          for (const field of ['firstName', 'lastName', 'mrn']) {
-            sub.orWhere(`patient.${field} ILIKE :${param}`, {
-              [param]: containsPattern(word),
-            });
-          }
-        }),
-      );
-    });
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    wherePatientMatches(qb, 'patient', query.search, [
+      'firstName',
+      'lastName',
+      'mrn',
+    ]);
+    return paginate(qb, query);
   }
 }

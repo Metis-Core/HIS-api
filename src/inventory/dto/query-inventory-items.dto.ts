@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 import { CatalogueFilterDTO } from 'common/dto/catalogue-filter.dto';
 import { InventoryItemType } from '../enums/inventory-item-type.enum';
+import { toOptionalBoolean } from 'common/utils/query-list';
 
 export class QueryInventoryItemsDto extends CatalogueFilterDTO {
   @IsOptional()
@@ -20,9 +21,7 @@ export class QueryInventoryItemsDto extends CatalogueFilterDTO {
   type?: InventoryItemType;
 
   @IsOptional()
-  @Transform(({ value }) =>
-    value === 'false' ? false : value === 'true' ? true : value,
-  )
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   isActive?: boolean;
 }

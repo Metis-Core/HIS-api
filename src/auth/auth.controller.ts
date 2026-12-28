@@ -77,6 +77,12 @@ export class AuthController {
     return this.authService.me(user.id);
   }
 
+  @Post('me/onboarding')
+  @HttpCode(HttpStatus.OK)
+  completeOnboarding(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.completeOnboarding(user.id);
+  }
+
   @Patch('me')
   @UseGuards(AuthThrottlerGuard)
   updateMe(

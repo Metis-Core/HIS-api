@@ -31,10 +31,29 @@ export class VisitCharge extends BaseEntity {
   unitPrice: number;
 
   @Column({ type: 'int' })
+  listUnitPrice: number;
+
+  @Column({ type: 'int', nullable: true })
+  minUnitPrice: number | null;
+
+  @Column({ type: 'int' })
   amount: number;
 
   @Column({ type: 'enum', enum: ChargeStatus, default: ChargeStatus.PENDING })
   status: ChargeStatus;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  priceAdjustmentReason: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  priceAdjustedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  priceAdjustedById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'priceAdjustedById' })
+  priceAdjustedBy: User | null;
 
   @Column({ type: 'uuid', nullable: true })
   addedById: string | null;

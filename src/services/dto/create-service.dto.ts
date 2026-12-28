@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -27,6 +28,11 @@ export class CreateServiceDTO {
   @IsNumber()
   @Min(0)
   fee: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  minFee?: number | null;
 
   @IsOptional()
   @IsString()

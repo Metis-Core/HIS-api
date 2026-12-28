@@ -9,6 +9,7 @@ export class ProcedureOrderedEvent {
     readonly kind: OrderKind,
     readonly name: string,
     readonly price: number,
+    readonly minPrice: number | null,
     readonly orderedById: string,
   ) {}
 }

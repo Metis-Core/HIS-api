@@ -7,6 +7,7 @@ import { Department } from 'common/enums/department.enum';
 import { AvailabilityStatus } from 'common/enums/availability-status.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
+import { containsPattern } from 'common/utils/like-pattern';
 import { QueueEntry } from 'src/queue/entities/queue-entry.entity';
 import { Visit } from 'src/queue/entities/visit.entity';
 import { QueueEntryStatus } from 'src/queue/enums/queue-entry-status.enum';
@@ -59,8 +60,8 @@ export class DoctorDirectoryService extends BaseCrudService<User> {
     const term = query.search?.trim();
     const where = term
       ? [
-          { ...base, username: ILike(`%${term}%`) },
-          { ...base, email: ILike(`%${term}%`) },
+          { ...base, username: ILike(containsPattern(term)) },
+          { ...base, email: ILike(containsPattern(term)) },
         ]
       : base;
     const page = await this.findPage(

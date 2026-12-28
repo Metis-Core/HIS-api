@@ -21,6 +21,7 @@ import { LabTest } from 'src/lab/entities/lab-test.entity';
 import { Notification } from 'src/notifications/entities/notification.entity';
 import { ProcedureOrder } from 'src/orders/entities/procedure-order.entity';
 import { ProcedureTest } from 'src/orders/entities/procedure-test.entity';
+import { PriceListItem } from 'src/price-list/entities/price-list-item.entity';
 import { DayClosing } from 'src/payments/entities/day-closing.entity';
 import { Invoice } from 'src/payments/entities/invoice.entity';
 import { Payment } from 'src/payments/entities/payment.entity';
@@ -58,6 +59,7 @@ export const entities = [
   Notification,
   ProcedureOrder,
   ProcedureTest,
+  PriceListItem,
   Invoice,
   Payment,
   DayClosing,

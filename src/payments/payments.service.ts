@@ -1,12 +1,19 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { RequestContext } from 'core/request-context/request-context';
 import { BaseCrudService } from 'common/services/crud.service';
+import { priceFloor } from 'common/utils/minimum-price';
 import { ServicesService } from 'src/services/services.service';
 import { InvoicesService } from './invoices.service';
+import { AdjustChargePriceDto } from './dto/adjust-charge-price.dto';
 import { CreateVisitChargeDto } from './dto/create-visit-charge.dto';
 import { VisitCharge } from './entities/visit-charge.entity';
 import { ChargeSource, ChargeStatus } from './enums/charge.enum';
+
+const formatUgx = (value: number) => value.toLocaleString('en-US');
+
+const FREELY_PRICED = 0;
 
 export interface VisitBill {
   readonly items: VisitCharge[];
@@ -53,6 +60,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
         referenceId: service.id,
         description: service.name,
         unitPrice: service.fee,
+        minUnitPrice: service.minFee,
         quantity,
         addedById,
       });
@@ -63,6 +71,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
       referenceId: null,
       description: dto.description!.trim(),
       unitPrice: dto.unitPrice!,
+      minUnitPrice: FREELY_PRICED,
       quantity,
       addedById,
     });
@@ -84,6 +93,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
       referenceId: service.id,
       description: service.name,
       unitPrice: service.fee,
+      minUnitPrice: service.minFee,
       quantity: 1,
       addedById,
     });
@@ -103,6 +113,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
       referenceId: service.id,
       description: service.name,
       unitPrice: service.fee,
+      minUnitPrice: service.minFee,
       quantity: 1,
       addedById,
     });
@@ -124,6 +135,8 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
           referenceId: prescriptionId,
           description: line.name,
           unitPrice: line.unitPrice,
+          listUnitPrice: line.unitPrice,
+          minUnitPrice: FREELY_PRICED,
           quantity: line.quantity,
           amount: line.unitPrice * line.quantity,
           addedById,
@@ -136,7 +149,12 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
 
   async addLabCharges(
     visitId: string,
-    items: readonly { itemId: string; testName: string; price: number }[],
+    items: readonly {
+      itemId: string;
+      testName: string;
+      price: number;
+      minPrice: number | null;
+    }[],
     addedById: string,
   ): Promise<VisitCharge[]> {
     const rows = items.map((item) =>
@@ -146,6 +164,8 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
         referenceId: item.itemId,
         description: item.testName,
         unitPrice: item.price,
+        listUnitPrice: item.price,
+        minUnitPrice: item.minPrice,
         quantity: 1,
         amount: item.price,
         addedById,
@@ -159,7 +179,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
   async addProcedureCharge(
     visitId: string,
     source: ChargeSource.RADIOLOGY | ChargeSource.SURGERY,
-    order: { id: string; name: string; price: number },
+    order: { id: string; name: string; price: number; minPrice: number | null },
     addedById: string,
   ): Promise<VisitCharge> {
     return this.record({
@@ -168,9 +188,43 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
       referenceId: order.id,
       description: order.name,
       unitPrice: order.price,
+      minUnitPrice: order.minPrice,
       quantity: 1,
       addedById,
     });
+  }
+
+  async adjustPrice(
+    id: string,
+    dto: AdjustChargePriceDto,
+  ): Promise<VisitCharge> {
+    const charge = await this.findOne(id);
+    if (charge.status !== ChargeStatus.PENDING) {
+      throw new BadRequestException('Only pending charges can be re-priced');
+    }
+    const floor = priceFloor(charge.listUnitPrice, charge.minUnitPrice);
+    if (dto.unitPrice < floor) {
+      throw new BadRequestException(
+        floor === charge.listUnitPrice
+          ? `${charge.description} has no approved discount and cannot go below UGX ${formatUgx(floor)}`
+          : `${charge.description} cannot go below the minimum of UGX ${formatUgx(floor)}`,
+      );
+    }
+    const amount = dto.unitPrice * charge.quantity;
+    const { total, paid } = await this.invoices.forVisit(charge.visitId);
+    if (total - charge.amount + amount < paid) {
+      throw new BadRequestException(
+        `UGX ${formatUgx(paid)} is already paid on this invoice; void a payment before lowering the bill below it`,
+      );
+    }
+    charge.unitPrice = dto.unitPrice;
+    charge.amount = amount;
+    charge.priceAdjustmentReason = dto.reason;
+    charge.priceAdjustedById = RequestContext.getCurrentUserId() ?? null;
+    charge.priceAdjustedAt = new Date();
+    const saved = await this.charges.save(charge);
+    await this.invoices.syncForVisit(charge.visitId);
+    return saved;
   }
 
   async dropPendingChargesFor(referenceId: string): Promise<void> {
@@ -207,6 +261,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
       | 'referenceId'
       | 'description'
       | 'unitPrice'
+      | 'minUnitPrice'
       | 'quantity'
       | 'addedById'
     >,
@@ -214,6 +269,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
     const saved = await this.charges.save(
       this.charges.create({
         ...charge,
+        listUnitPrice: charge.unitPrice,
         amount: charge.unitPrice * charge.quantity,
       }),
     );

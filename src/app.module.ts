@@ -29,6 +29,7 @@ import { OtpModule } from './otp/otp.module';
 import { PatientsModule } from './patients/patients.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PharmacyModule } from './pharmacy/pharmacy.module';
+import { PriceListModule } from './price-list/price-list.module';
 import { ServicesModule } from './services/services.module';
 import { TraigeModule } from './traige/traige.module';
 import { UsersModule } from './users/users.module';
@@ -46,6 +47,7 @@ import { DocumentsModule } from './documents/documents.module';
     AvailabilityModule,
     DoctorsModule,
     PharmacyModule,
+    PriceListModule,
     NotificationsModule,
     PaymentsModule,
     OrdersModule,

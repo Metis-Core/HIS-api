@@ -30,6 +30,7 @@ import { VisitCheckedInEvent } from 'src/queue/events/visit-checked-in.event';
 import { NotificationDispatcher } from '../notification-dispatcher.service';
 import { NotificationPriority } from '../enums/notification-priority.enum';
 import { NotificationType } from '../enums/notification-type.enum';
+import { conversationUrl } from './conversation-url';
 
 const DEPARTMENT_LABEL: Record<Department, string> = {
   [Department.RECEPTION]: 'reception',
@@ -196,9 +197,9 @@ export class WorkflowNotificationsListener {
           ? `${event.senderName} to ${MESSAGE_TEAMS[event.team].label}`
           : `Message from ${event.senderName}`,
         body: event.preview,
-        actionUrl: event.team
-          ? `/messages?team=${event.team}`
-          : `/messages?with=${event.senderId}`,
+        actionUrl: conversationUrl(
+          event.team ? { team: event.team } : { withUserId: event.senderId },
+        ),
         resourceType: 'message',
         resourceId: event.messageId,
       });

@@ -13,6 +13,9 @@ export class Service extends BaseEntity {
   @Column({ type: 'int' })
   fee: number;
 
+  @Column({ type: 'int', nullable: true })
+  minFee: number | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   description: string | null;
 

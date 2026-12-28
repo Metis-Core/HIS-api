@@ -1,19 +1,23 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { IPagination } from 'common/response-format';
+import { normalizeCode } from 'common/utils/identifiers';
+import { containsPattern } from 'common/utils/like-pattern';
 import { CreateInventoryItemDto } from './dto/create-inventory-item.dto';
 import { QueryInventoryItemsDto } from './dto/query-inventory-items.dto';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto';
 import { InventoryItem } from './entities/inventory-item.entity';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import {
   assertItemInScope,
   FULL_INVENTORY_SCOPE,
   InventoryScope,
   scopeItems,
 } from './inventory-scope.policy';
+
+const DUPLICATE_SKU = 'An inventory item with this SKU already exists';
 
 @Injectable()
 export class InventoryItemsService extends BaseCrudService<InventoryItem> {
@@ -25,13 +29,8 @@ export class InventoryItemsService extends BaseCrudService<InventoryItem> {
   }
 
   override async create(dto: CreateInventoryItemDto): Promise<InventoryItem> {
-    const sku = dto.sku.trim().toUpperCase();
-    const existing = await this.itemsRepository.findOne({ where: { sku } });
-    if (existing) {
-      throw new ConflictException(
-        'An inventory item with this SKU already exists',
-      );
-    }
+    const sku = normalizeCode(dto.sku);
+    await this.assertUnique({ sku }, DUPLICATE_SKU);
     return super.create({ ...dto, sku });
   }
 
@@ -41,11 +40,10 @@ export class InventoryItemsService extends BaseCrudService<InventoryItem> {
     return item;
   }
 
-  async search(
+  search(
     query: QueryInventoryItemsDto,
     scope: InventoryScope = FULL_INVENTORY_SCOPE,
   ): Promise<IPagination<InventoryItem>> {
-    const window = pageWindow(query);
     const sortOrder = query.sortOrder ?? 'ASC';
 
     const qb = this.itemsRepository.createQueryBuilder('item');
@@ -54,38 +52,23 @@ export class InventoryItemsService extends BaseCrudService<InventoryItem> {
     if (query.isActive !== undefined)
       qb.andWhere('item.isActive = :isActive', { isActive: query.isActive });
     if (query.search?.trim()) {
-      const term = `%${query.search.trim().toLowerCase()}%`;
-      qb.andWhere(
-        '(LOWER(item.name) LIKE :term OR LOWER(item.sku) LIKE :term)',
-        { term },
-      );
+      qb.andWhere('(item.name ILIKE :term OR item.sku ILIKE :term)', {
+        term: containsPattern(query.search.trim()),
+      });
     }
-
-    const [items, total] = await qb
-      .orderBy('item.name', sortOrder)
-      // Tie-break on id so rows never repeat or vanish between pages.
-      .addOrderBy('item.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-
-    return toPage(items, total, window);
+    return paginate(
+      qb.orderBy('item.name', sortOrder).addOrderBy('item.id', sortOrder),
+      query,
+    );
   }
 
   override async update(
     id: string,
     dto: UpdateInventoryItemDto,
   ): Promise<InventoryItem> {
-    if (dto.sku) {
-      const sku = dto.sku.trim().toUpperCase();
-      const existing = await this.itemsRepository.findOne({ where: { sku } });
-      if (existing && existing.id !== id) {
-        throw new ConflictException(
-          'An inventory item with this SKU already exists',
-        );
-      }
-      return super.update(id, { ...dto, sku });
-    }
-    return super.update(id, dto);
+    if (!dto.sku) return super.update(id, dto);
+    const sku = normalizeCode(dto.sku);
+    await this.assertUnique({ sku }, DUPLICATE_SKU, id);
+    return super.update(id, { ...dto, sku });
   }
 }

@@ -37,6 +37,9 @@ export class LabTest extends BaseEntity {
   price: number;
 
   @Column({ type: 'int', nullable: true })
+  minPrice: number | null;
+
+  @Column({ type: 'int', nullable: true })
   turnaroundHours: number | null;
 
   @Column({ type: 'jsonb', nullable: true })

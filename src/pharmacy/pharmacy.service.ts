@@ -31,7 +31,7 @@ import { PrescriptionStatus } from './enums/prescription-status.enum';
 import { PrescriptionDispensedEvent } from './events/prescription-dispensed.event';
 import { PrescriptionCancelledEvent } from './events/prescription-cancelled.event';
 import { PrescriptionCreatedEvent } from './events/prescription-created.event';
-import { PaginationQueryDTO, pageWindow, toPage } from 'common/pagination';
+import { PaginationQueryDTO, paginate } from 'common/pagination';
 import { wherePatientMatches } from 'common/utils/query-list';
 
 @Injectable()
@@ -72,7 +72,9 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       where: { id: In(itemIds), isActive: true },
     });
     if (items.length !== itemIds.length) {
-      throw new BadRequestException('One or more items are invalid or inactive');
+      throw new BadRequestException(
+        'One or more items are invalid or inactive',
+      );
     }
 
     const created = await this.dataSource.transaction(async (manager) => {
@@ -107,10 +109,15 @@ export class PharmacyService extends BaseCrudService<Prescription> {
 
       if (dto.visitId) {
         try {
-          await this.queueEntries.ensureIntent(dto.visitId, VisitIntenentsEnum.PHARMACY);
+          await this.queueEntries.ensureIntent(
+            dto.visitId,
+            VisitIntenentsEnum.PHARMACY,
+          );
         } catch (err) {
           // Queue enqueue is best-effort; the prescription stands regardless.
-          this.logger.warn(`Failed to enqueue visit ${dto.visitId} for pharmacy: ${(err as Error).message}`);
+          this.logger.warn(
+            `Failed to enqueue visit ${dto.visitId} for pharmacy: ${(err as Error).message}`,
+          );
         }
       }
 
@@ -139,7 +146,12 @@ export class PharmacyService extends BaseCrudService<Prescription> {
   override async findOne(id: string): Promise<Prescription> {
     const prescription = await this.prescriptionsRepository.findOne({
       where: { id },
-      relations: { items: { item: true }, patient: true, prescribedBy: true, consultation: true },
+      relations: {
+        items: { item: true },
+        patient: true,
+        prescribedBy: true,
+        consultation: true,
+      },
     });
     if (!prescription) {
       throw new NotFoundException('Prescription not found');
@@ -147,8 +159,7 @@ export class PharmacyService extends BaseCrudService<Prescription> {
     return prescription;
   }
 
-  async search(query: QueryPrescriptionsDto): Promise<IPagination<Prescription>> {
-    const window = pageWindow(query);
+  search(query: QueryPrescriptionsDto): Promise<IPagination<Prescription>> {
     const sortOrder = query.sortOrder ?? 'DESC';
 
     const qb = this.prescriptionsRepository
@@ -157,21 +168,30 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       .leftJoinAndSelect('prescription.items', 'items')
       .leftJoinAndSelect('items.item', 'item');
 
-    if (query.patientId) qb.andWhere('prescription.patientId = :patientId', { patientId: query.patientId });
-    if (query.consultationId) qb.andWhere('prescription.consultationId = :consultationId', { consultationId: query.consultationId });
-    if (query.prescribedById) qb.andWhere('prescription.prescribedById = :prescribedById', { prescribedById: query.prescribedById });
-    if (query.status?.length) qb.andWhere('prescription.status IN (:...statuses)', { statuses: query.status });
+    if (query.patientId)
+      qb.andWhere('prescription.patientId = :patientId', {
+        patientId: query.patientId,
+      });
+    if (query.consultationId)
+      qb.andWhere('prescription.consultationId = :consultationId', {
+        consultationId: query.consultationId,
+      });
+    if (query.prescribedById)
+      qb.andWhere('prescription.prescribedById = :prescribedById', {
+        prescribedById: query.prescribedById,
+      });
+    if (query.status?.length)
+      qb.andWhere('prescription.status IN (:...statuses)', {
+        statuses: query.status,
+      });
     wherePatientMatches(qb, 'patient', query.search);
 
-    const [items, total] = await qb
-      .orderBy('prescription.createdAt', sortOrder)
-      // Tie-break on id so rows never repeat or vanish between pages.
-      .addOrderBy('prescription.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy('prescription.createdAt', sortOrder)
+        .addOrderBy('prescription.id', sortOrder),
+      query,
+    );
   }
 
   // Patient history grows for years, so it is paged newest-first like every other list.
@@ -192,9 +212,12 @@ export class PharmacyService extends BaseCrudService<Prescription> {
 
   async cancelPrescription(id: string, reason?: string): Promise<Prescription> {
     const prescription = await this.findOne(id);
-    if (prescription.status === PrescriptionStatus.CANCELLED) return prescription;
+    if (prescription.status === PrescriptionStatus.CANCELLED)
+      return prescription;
     if (prescription.status === PrescriptionStatus.DISPENSED) {
-      throw new BadRequestException('Fully dispensed prescriptions cannot be cancelled');
+      throw new BadRequestException(
+        'Fully dispensed prescriptions cannot be cancelled',
+      );
     }
 
     await this.dataSource.transaction(async (manager) => {
@@ -203,11 +226,20 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       await manager.save(prescription);
       await manager.update(
         PrescriptionItem,
-        { prescriptionId: id, status: In([PrescriptionItemStatus.PENDING, PrescriptionItemStatus.PARTIAL]) },
+        {
+          prescriptionId: id,
+          status: In([
+            PrescriptionItemStatus.PENDING,
+            PrescriptionItemStatus.PARTIAL,
+          ]),
+        },
         { status: PrescriptionItemStatus.CANCELLED },
       );
     });
-    this.eventEmitter.emit(PrescriptionCancelledEvent.channel, new PrescriptionCancelledEvent(id));
+    this.eventEmitter.emit(
+      PrescriptionCancelledEvent.channel,
+      new PrescriptionCancelledEvent(id),
+    );
     return this.findOne(id);
   }
 
@@ -227,7 +259,9 @@ export class PharmacyService extends BaseCrudService<Prescription> {
   ): Promise<Dispense> {
     const prescription = await this.findOne(prescriptionId);
     if (prescription.status === PrescriptionStatus.CANCELLED) {
-      throw new BadRequestException('Cancelled prescriptions cannot be dispensed');
+      throw new BadRequestException(
+        'Cancelled prescriptions cannot be dispensed',
+      );
     }
     if (prescription.status === PrescriptionStatus.DISPENSED) {
       throw new BadRequestException('Prescription already fully dispensed');
@@ -237,7 +271,9 @@ export class PharmacyService extends BaseCrudService<Prescription> {
     for (const row of dto.items) {
       const pi = itemMap.get(row.prescriptionItemId);
       if (!pi) {
-        throw new BadRequestException('Prescription item does not belong to this prescription');
+        throw new BadRequestException(
+          'Prescription item does not belong to this prescription',
+        );
       }
       const remaining = pi.quantity - pi.dispensedQuantity;
       if (row.quantity > remaining) {
@@ -294,12 +330,18 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       const refreshed = await manager.find(PrescriptionItem, {
         where: { prescriptionId },
       });
-      const allDispensed = refreshed.every((i) => i.status === PrescriptionItemStatus.DISPENSED);
+      const allDispensed = refreshed.every(
+        (i) => i.status === PrescriptionItemStatus.DISPENSED,
+      );
       const anyDispensed = refreshed.some((i) =>
-        [PrescriptionItemStatus.DISPENSED, PrescriptionItemStatus.PARTIAL].includes(i.status),
+        [
+          PrescriptionItemStatus.DISPENSED,
+          PrescriptionItemStatus.PARTIAL,
+        ].includes(i.status),
       );
       if (allDispensed) prescription.status = PrescriptionStatus.DISPENSED;
-      else if (anyDispensed) prescription.status = PrescriptionStatus.PARTIALLY_DISPENSED;
+      else if (anyDispensed)
+        prescription.status = PrescriptionStatus.PARTIALLY_DISPENSED;
       await manager.save(prescription);
 
       const full = await manager.findOneOrFail(Dispense, {
@@ -326,14 +368,21 @@ export class PharmacyService extends BaseCrudService<Prescription> {
             ],
           );
           if (open === 0) {
-            await this.queueEntries.completeCurrentFor(visitId, Department.MAIN_PHARMACY);
+            await this.queueEntries.completeCurrentFor(
+              visitId,
+              Department.MAIN_PHARMACY,
+            );
           }
         }
       }
 
       this.eventEmitter.emit(
         PrescriptionDispensedEvent.name,
-        new PrescriptionDispensedEvent(prescriptionId, prescription.patientId, dispensedById),
+        new PrescriptionDispensedEvent(
+          prescriptionId,
+          prescription.patientId,
+          dispensedById,
+        ),
       );
       return full;
     });

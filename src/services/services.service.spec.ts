@@ -64,5 +64,20 @@ describe('ServicesService', () => {
       // Assert
       await expect(act).rejects.toBeInstanceOf(ConflictException);
     });
+
+    it('rejects lowering the fee below the existing minimum', async () => {
+      // Arrange
+      repository.findOne.mockResolvedValue({
+        id: 'mine',
+        fee: 20000,
+        minFee: 15000,
+      });
+
+      // Act
+      const act = service.update('mine', { fee: 10000 });
+
+      // Assert
+      await expect(act).rejects.toThrow('cannot be higher than the price');
+    });
   });
 });

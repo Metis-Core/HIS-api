@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   Repository,
   DeepPartial,
@@ -92,5 +96,16 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   async remove(id: string): Promise<void> {
     const entity = await this.findOne(id);
     await this.repository.remove(entity);
+  }
+
+  protected async assertUnique(
+    where: FindOptionsWhere<T>,
+    message: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const existing = await this.repository.findOne({ where });
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(message);
+    }
   }
 }

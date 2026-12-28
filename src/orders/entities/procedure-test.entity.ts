@@ -34,6 +34,9 @@ export class ProcedureTest extends BaseEntity {
   price: number;
 
   @Column({ type: 'int', nullable: true })
+  minPrice: number | null;
+
+  @Column({ type: 'int', nullable: true })
   durationMinutes: number | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true })

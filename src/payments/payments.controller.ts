@@ -12,6 +12,7 @@ import { RoleGroups } from 'common/access/role-groups';
 import { CurrentUser } from 'common/decorators/current-user.decorator';
 import { Roles } from 'common/decorators/roles.decorator';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
+import { AdjustChargePriceDto } from './dto/adjust-charge-price.dto';
 import { CreateVisitChargeDto } from './dto/create-visit-charge.dto';
 import { UpdateChargeStatusDto } from './dto/update-charge-status.dto';
 import { PaymentsService } from './payments.service';
@@ -42,6 +43,15 @@ export class PaymentsController {
     @Body() dto: UpdateChargeStatusDto,
   ) {
     return this.paymentsService.setStatus(id, dto.status);
+  }
+
+  @Patch(':id/price')
+  @Roles(RoleGroups.BILLING)
+  adjustPrice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustChargePriceDto,
+  ) {
+    return this.paymentsService.adjustPrice(id, dto);
   }
 
   @Delete(':id')

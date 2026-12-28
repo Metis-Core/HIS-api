@@ -1,7 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, LessThanOrEqual, MoreThan, Or, Repository } from 'typeorm';
+import {
+  Brackets,
+  In,
+  IsNull,
+  LessThan,
+  LessThanOrEqual,
+  MoreThan,
+  Or,
+  Repository,
+} from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { AvailabilityStatus } from 'common/enums/availability-status.enum';
 import { UsersService } from 'src/users/users.service';
@@ -56,6 +65,49 @@ export class AvailabilityPeriodsService extends BaseCrudService<AvailabilityPeri
       resolved.set(userId, resolveAvailability(list, now)),
     );
     return resolved;
+  }
+
+  between(
+    userIds: string[],
+    from: Date,
+    to: Date,
+  ): Promise<AvailabilityPeriod[]> {
+    if (userIds.length === 0) return Promise.resolve([]);
+    return this.periods.find({
+      where: {
+        userId: In(userIds),
+        startsAt: LessThan(to),
+        endsAt: Or(IsNull(), MoreThan(from)),
+      },
+      order: { startsAt: 'ASC', id: 'ASC' },
+    });
+  }
+
+  whereStatusesBetween(
+    userAlias: string,
+    statuses: readonly AvailabilityStatus[],
+    from: Date,
+    to: Date,
+  ): Brackets {
+    const away = statuses.filter(
+      (status) => status !== AvailabilityStatus.AVAILABLE,
+    );
+    const overlaps = (alias: string) =>
+      `${alias}."userId" = ${userAlias}.id AND ${alias}."deletedAt" IS NULL AND ${alias}."startsAt" < :calendarTo AND (${alias}."endsAt" IS NULL OR ${alias}."endsAt" > :calendarFrom)`;
+    return new Brackets((qb) => {
+      if (away.length > 0) {
+        qb.orWhere(
+          `EXISTS (SELECT 1 FROM availability_periods away WHERE ${overlaps('away')} AND away.status IN (:...awayStatuses))`,
+          { awayStatuses: away, calendarFrom: from, calendarTo: to },
+        );
+      }
+      if (statuses.includes(AvailabilityStatus.AVAILABLE)) {
+        qb.orWhere(
+          `NOT EXISTS (SELECT 1 FROM availability_periods taken WHERE ${overlaps('taken')})`,
+          { calendarFrom: from, calendarTo: to },
+        );
+      }
+    });
   }
 
   async overview(

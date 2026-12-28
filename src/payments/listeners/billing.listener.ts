@@ -175,7 +175,12 @@ export class BillingListener {
         event.kind === OrderKind.RADIOLOGY
           ? ChargeSource.RADIOLOGY
           : ChargeSource.SURGERY,
-        { id: event.orderId, name: event.name, price: event.price },
+        {
+          id: event.orderId,
+          name: event.name,
+          price: event.price,
+          minPrice: event.minPrice,
+        },
         event.orderedById,
       );
     } catch (error) {

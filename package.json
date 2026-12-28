@@ -26,6 +26,8 @@
     "db:seed:medications": "ts-node -r tsconfig-paths/register core/database/scripts/seed-medication-catalogue.ts",
     "db:seed:services": "ts-node -r tsconfig-paths/register core/database/scripts/seed-service-catalogue.ts",
     "db:seed:lab": "ts-node -r tsconfig-paths/register core/database/scripts/seed-lab-catalogue.ts",
+    "db:seed:demo-users": "ts-node -r tsconfig-paths/register core/database/scripts/seed-demo-users.ts",
+    "dhis:check": "ts-node scripts/dhis2-check.ts",
     "migration:generate": "bash core/database/scripts/generate-migration.sh",
     "migration:generate:raw": "npm run typeorm -- migration:generate -d core/database/data-source.ts",
     "migration:create": "npm run typeorm -- migration:create",

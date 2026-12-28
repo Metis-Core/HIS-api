@@ -20,6 +20,7 @@ import { CurrentUser } from 'common/decorators/current-user.decorator';
 import { Roles } from 'common/decorators/roles.decorator';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
 import { CreateNotificationDto } from './dto/create-notification.dto';
+import { MarkNotificationsReadDto } from './dto/mark-notifications-read.dto';
 import { QueryNotificationsDto } from './dto/query-notifications.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
 import { NotificationsService } from './notifications.service';
@@ -58,6 +59,11 @@ export class NotificationsController {
     return this.notificationsService.countUnread(user.id);
   }
 
+  @Get('me/summary')
+  summarizeMine(@CurrentUser() user: AuthenticatedUser) {
+    return this.notificationsService.summary(user.id);
+  }
+
   @Sse('me/stream')
   @Header('Cache-Control', 'no-cache, no-transform')
   @Header('X-Accel-Buffering', 'no')
@@ -69,6 +75,15 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   markAllRead(@CurrentUser() user: AuthenticatedUser) {
     return this.notificationsService.markAllAsRead(user.id);
+  }
+
+  @Post('me/read')
+  @HttpCode(HttpStatus.OK)
+  markMatchingRead(
+    @Body() dto: MarkNotificationsReadDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.notificationsService.markMatchingAsRead(user.id, dto);
   }
 
   @Post(':id/read')

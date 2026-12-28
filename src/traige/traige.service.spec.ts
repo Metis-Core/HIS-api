@@ -65,6 +65,25 @@ describe('TraigeService', () => {
     expect(service).toBeDefined();
   });
 
+  it('treats LIKE wildcards in the search as plain text', async () => {
+    const qb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+    };
+    repository.createQueryBuilder.mockReturnValue(qb);
+
+    await service.search({ q: '50%_' });
+
+    expect(qb.andWhere).toHaveBeenCalledWith(expect.any(String), {
+      term: '%50\\%\\_%',
+    });
+  });
+
   it('raises the visit to red when triage records a level 2 acuity', async () => {
     // Arrange
     repository.save.mockResolvedValue({ id: 't1' });

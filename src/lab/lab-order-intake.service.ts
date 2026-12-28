@@ -122,5 +122,6 @@ const createdEvent = (order: LabOrder) =>
       itemId: item.id,
       testName: item.test.name,
       price: item.test.price,
+      minPrice: item.test.minPrice,
     })),
   );

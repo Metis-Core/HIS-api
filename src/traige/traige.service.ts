@@ -18,7 +18,8 @@ import { QueryTriageDto } from './dto/query-triage.dto';
 import { UpdateTriageDto } from './dto/update-traige.dto';
 import { Triage } from './entities/traige.entity';
 import { IPagination } from 'common/response-format';
-import { PaginationQueryDTO, pageWindow, toPage } from 'common/pagination';
+import { PaginationQueryDTO, paginate } from 'common/pagination';
+import { containsPattern } from 'common/utils/like-pattern';
 
 @Injectable()
 export class TraigeService extends BaseCrudService<Triage> {
@@ -97,8 +98,7 @@ export class TraigeService extends BaseCrudService<Triage> {
     return triageRecord;
   }
 
-  async search(query: QueryTriageDto): Promise<IPagination<Triage>> {
-    const window = pageWindow(query);
+  search(query: QueryTriageDto): Promise<IPagination<Triage>> {
     const sortBy = query.sortBy ?? 'createdAt';
     const sortOrder = query.sortOrder ?? 'DESC';
 
@@ -148,26 +148,24 @@ export class TraigeService extends BaseCrudService<Triage> {
       });
     }
     if (query.q?.trim()) {
-      const term = `%${query.q.trim().toLowerCase()}%`;
       qb.andWhere(
         `(
-          LOWER(triage.chiefComplaint) LIKE :term OR
-          LOWER(COALESCE(triage.queueNumber, '')) LIKE :term OR
-          LOWER(patient.mrn) LIKE :term OR
-          LOWER(patient.firstName) LIKE :term OR
-          LOWER(patient.lastName) LIKE :term
+          triage.chiefComplaint ILIKE :term OR
+          triage.queueNumber ILIKE :term OR
+          patient.mrn ILIKE :term OR
+          patient.firstName ILIKE :term OR
+          patient.lastName ILIKE :term
         )`,
-        { term },
+        { term: containsPattern(query.q.trim()) },
       );
     }
 
-    qb.orderBy(`triage.${sortBy}`, sortOrder)
-      .addOrderBy('triage.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take);
-
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy(`triage.${sortBy}`, sortOrder)
+        .addOrderBy('triage.id', sortOrder),
+      query,
+    );
   }
 
   // Patient history grows for years, so it is paged newest-first like every other list.

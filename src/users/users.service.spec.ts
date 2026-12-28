@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ILike } from 'typeorm';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
 import { PasswordService } from 'common/services/password.service';
@@ -19,6 +20,7 @@ describe('UsersService', () => {
   const repository = {
     find: jest.fn(),
     findOne: jest.fn(),
+    findAndCount: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     remove: jest.fn(),
@@ -49,6 +51,21 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('treats LIKE wildcards in the search as plain text', async () => {
+    repository.findAndCount.mockResolvedValue([[], 0]);
+
+    await service.search({ search: '50%_' });
+
+    expect(repository.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: [
+          { username: ILike('%50\\%\\_%') },
+          { email: ILike('%50\\%\\_%') },
+        ],
+      }),
+    );
   });
 
   describe('account changes', () => {

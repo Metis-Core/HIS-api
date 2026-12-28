@@ -56,6 +56,11 @@ export class CreateLabTestDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  minPrice?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
   @Max(720)
   turnaroundHours?: number;
 

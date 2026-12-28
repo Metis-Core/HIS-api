@@ -28,6 +28,9 @@ export class UserResponseDto {
   passwordLastChangedAt: Date | null;
 
   @Expose()
+  onboardedAt: Date | null;
+
+  @Expose()
   createdAt: Date;
 
   @Expose()

@@ -9,6 +9,7 @@ import {
 import { CatalogueFilterDTO } from 'common/dto/catalogue-filter.dto';
 import { LabSampleType } from '../enums/lab-sample-type.enum';
 import { LabTestCategory } from '../enums/lab-test-category.enum';
+import { toOptionalBoolean } from 'common/utils/query-list';
 
 export class QueryLabTestsDto extends CatalogueFilterDTO {
   @IsOptional()
@@ -25,9 +26,7 @@ export class QueryLabTestsDto extends CatalogueFilterDTO {
   sampleType?: LabSampleType;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   isActive?: boolean;
 }

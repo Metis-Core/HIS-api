@@ -16,6 +16,9 @@ export class ServiceResponseDTO {
   fee: number;
 
   @Expose()
+  minFee: number | null;
+
+  @Expose()
   description: string | null;
 
   @Expose()
