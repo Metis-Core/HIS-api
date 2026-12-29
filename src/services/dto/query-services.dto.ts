@@ -1,6 +1,7 @@
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { CatalogueFilterDTO } from 'common/dto/catalogue-filter.dto';
+import { toOptionalBoolean } from 'common/utils/query-list';
 
 export class QueryServicesDTO extends CatalogueFilterDTO {
   @IsOptional()
@@ -9,9 +10,7 @@ export class QueryServicesDTO extends CatalogueFilterDTO {
   search?: string;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   isActive?: boolean;
 }

@@ -26,4 +26,7 @@ export class User extends BaseEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   passwordLastChangedAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  onboardedAt: Date | null;
 }

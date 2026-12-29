@@ -1,11 +1,7 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from 'common/entities/base.entity';
 import { InventoryItem } from 'src/inventory/entities/inventory-item.entity';
+import { User } from 'src/users/entities/user.entity';
 import { PrescriptionItemStatus } from '../enums/prescription-item-status.enum';
 import { Prescription } from './prescription.entity';
 
@@ -40,9 +36,26 @@ export class PrescriptionItem extends BaseEntity {
   @Column({ type: 'int', default: 0 })
   dispensedQuantity: number;
 
-  @Column({ type: 'enum', enum: PrescriptionItemStatus, default: PrescriptionItemStatus.PENDING })
+  @Column({
+    type: 'enum',
+    enum: PrescriptionItemStatus,
+    default: PrescriptionItemStatus.PENDING,
+  })
   status: PrescriptionItemStatus;
 
   @Column({ type: 'text', nullable: true })
   instructions: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  closedReason: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  closedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  closedById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'closedById' })
+  closedBy: User | null;
 }

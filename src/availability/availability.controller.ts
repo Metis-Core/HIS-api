@@ -16,6 +16,7 @@ import { Roles } from 'common/decorators/roles.decorator';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
 import { formatResponse } from 'common/response-format';
 import { AvailabilityPeriodsService } from './availability-periods.service';
+import { QueryAvailabilityCalendarDto } from './dto/query-availability-calendar.dto';
 import { QueryStaffAvailabilityDto } from './dto/query-staff-availability.dto';
 import { SetAvailabilityDto } from './dto/set-availability.dto';
 import { StaffAvailabilityService } from './staff-availability.service';
@@ -37,6 +38,12 @@ export class AvailabilityController {
       query.includeInactive === true &&
       RoleGroups.ADMINS.roles.includes(user.role);
     return formatResponse(await this.staff.search(query, everyone));
+  }
+
+  @Get('calendar')
+  @Roles(RoleGroups.ADMINS)
+  async calendar(@Query() query: QueryAvailabilityCalendarDto) {
+    return formatResponse(await this.staff.calendar(query));
   }
 
   @Get('me')

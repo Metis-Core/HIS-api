@@ -1,5 +1,6 @@
 import { Admission } from 'src/admissions/entities/admission.entity';
 import { ClinicRecord } from 'src/clinic/entities/clinic-record.entity';
+import { ClinicRecordRevision } from 'src/clinic/entities/clinic-record-revision.entity';
 import { Message } from 'src/messages/entities/message.entity';
 import { AuditLog } from 'src/auditLogs/entities/audit-log.entity';
 import { AuthToken } from 'src/auth/entities/auth-token.entity';
@@ -21,6 +22,7 @@ import { LabTest } from 'src/lab/entities/lab-test.entity';
 import { Notification } from 'src/notifications/entities/notification.entity';
 import { ProcedureOrder } from 'src/orders/entities/procedure-order.entity';
 import { ProcedureTest } from 'src/orders/entities/procedure-test.entity';
+import { PriceListItem } from 'src/price-list/entities/price-list-item.entity';
 import { DayClosing } from 'src/payments/entities/day-closing.entity';
 import { Invoice } from 'src/payments/entities/invoice.entity';
 import { Payment } from 'src/payments/entities/payment.entity';
@@ -52,12 +54,14 @@ export const entities = [
   DiagnosisCode,
   Admission,
   ClinicRecord,
+  ClinicRecordRevision,
   Message,
   OneTimePassword,
   Service,
   Notification,
   ProcedureOrder,
   ProcedureTest,
+  PriceListItem,
   Invoice,
   Payment,
   DayClosing,

@@ -9,6 +9,7 @@ import {
 import { CatalogueFilterDTO } from 'common/dto/catalogue-filter.dto';
 import { OrderKind } from '../enums/order-kind.enum';
 import { ProcedureCategory } from '../enums/procedure-category.enum';
+import { toOptionalBoolean } from 'common/utils/query-list';
 
 export class QueryProcedureTestsDto extends CatalogueFilterDTO {
   @IsOptional()
@@ -25,9 +26,7 @@ export class QueryProcedureTestsDto extends CatalogueFilterDTO {
   category?: ProcedureCategory;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   isActive?: boolean;
 }

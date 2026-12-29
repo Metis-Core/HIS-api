@@ -144,6 +144,14 @@ export class AuthService {
     return UserResponseDto.fromEntity(await this.usersService.findOne(userId));
   }
 
+  async completeOnboarding(userId: string): Promise<UserResponseDto> {
+    const user = await this.usersService.findOne(userId);
+    if (user.onboardedAt) return UserResponseDto.fromEntity(user);
+    return UserResponseDto.fromEntity(
+      await this.usersService.update(userId, { onboardedAt: new Date() }),
+    );
+  }
+
   generateOpaqueToken(): string {
     return randomBytes(32).toString('hex');
   }

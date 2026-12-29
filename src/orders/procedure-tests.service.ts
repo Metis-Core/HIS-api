@@ -1,10 +1,15 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BaseCrudService } from 'common/services/crud.service';
+import { paginate } from 'common/pagination';
 import { IPagination } from 'common/response-format';
-import { pageWindow, toPage } from 'common/pagination';
+import { BaseCrudService } from 'common/services/crud.service';
+import { normalizeCode } from 'common/utils/identifiers';
 import { containsPattern } from 'common/utils/like-pattern';
+import {
+  assertMinimumWithinPrice,
+  assertUpdatedMinimum,
+} from 'common/utils/minimum-price';
 import { assertValidSchema } from 'src/lab/results/validate-schema';
 import {
   CreateProcedureTestDto,
@@ -12,6 +17,8 @@ import {
 } from './dto/procedure-test.dto';
 import { QueryProcedureTestsDto } from './dto/query-procedure-tests.dto';
 import { ProcedureTest } from './entities/procedure-test.entity';
+
+const DUPLICATE_CODE = 'A test with this code already exists';
 
 @Injectable()
 export class ProcedureTestsService extends BaseCrudService<ProcedureTest> {
@@ -24,27 +31,32 @@ export class ProcedureTestsService extends BaseCrudService<ProcedureTest> {
 
   override async create(dto: CreateProcedureTestDto): Promise<ProcedureTest> {
     assertValidSchema(dto.resultSchema);
-    const code = dto.code.trim().toUpperCase();
-    if (await this.tests.exists({ where: { code } })) {
-      throw new ConflictException('A test with this code already exists');
-    }
+    assertMinimumWithinPrice(dto.price, dto.minPrice);
+    const code = normalizeCode(dto.code);
+    await this.assertUnique({ code }, DUPLICATE_CODE);
     return super.create({ ...dto, code });
   }
 
   async edit(id: string, dto: UpdateProcedureTestDto): Promise<ProcedureTest> {
     assertValidSchema(dto.resultSchema);
-    return super.update(id, dto);
+    const current = await this.findOne(id);
+    assertUpdatedMinimum(
+      { price: current.price, minimum: current.minPrice },
+      { price: dto.price, minimum: dto.minPrice },
+    );
+    if (!dto.code) return super.update(id, dto);
+    const code = normalizeCode(dto.code);
+    await this.assertUnique({ code }, DUPLICATE_CODE, id);
+    return super.update(id, { ...dto, code });
   }
 
-  async search(
-    query: QueryProcedureTestsDto,
-  ): Promise<IPagination<ProcedureTest>> {
-    const window = pageWindow(query);
+  search(query: QueryProcedureTestsDto): Promise<IPagination<ProcedureTest>> {
     const sortOrder = query.sortOrder ?? 'ASC';
     const qb = this.tests.createQueryBuilder('test');
     if (query.kind) qb.andWhere('test.kind = :kind', { kind: query.kind });
-    if (query.category)
+    if (query.category) {
       qb.andWhere('test.category = :category', { category: query.category });
+    }
     if (query.isActive !== undefined) {
       qb.andWhere('test.isActive = :isActive', { isActive: query.isActive });
     }
@@ -54,12 +66,9 @@ export class ProcedureTestsService extends BaseCrudService<ProcedureTest> {
         { term: containsPattern(query.search.trim()) },
       );
     }
-    const [items, total] = await qb
-      .orderBy('test.name', sortOrder)
-      .addOrderBy('test.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb.orderBy('test.name', sortOrder).addOrderBy('test.id', sortOrder),
+      query,
+    );
   }
 }

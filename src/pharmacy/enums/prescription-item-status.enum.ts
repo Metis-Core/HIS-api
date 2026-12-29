@@ -3,4 +3,5 @@ export enum PrescriptionItemStatus {
   PARTIAL = 'partial',
   DISPENSED = 'dispensed',
   CANCELLED = 'cancelled',
+  NOT_GIVEN = 'not_given',
 }

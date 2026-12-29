@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
@@ -14,6 +14,8 @@ import {
   InventoryScope,
 } from './inventory-scope.policy';
 
+const DUPLICATE_NAME = 'A store with this name already exists';
+
 const storeWhere = (scope: InventoryScope): FindOptionsWhere<InventoryStore> =>
   scope.departments ? { department: In([...scope.departments]) } : {};
 
@@ -27,12 +29,7 @@ export class InventoryStoresService extends BaseCrudService<InventoryStore> {
   }
 
   override async create(dto: CreateInventoryStoreDto): Promise<InventoryStore> {
-    const existing = await this.storesRepository.findOne({
-      where: { name: dto.name },
-    });
-    if (existing) {
-      throw new ConflictException('A store with this name already exists');
-    }
+    await this.assertUnique({ name: dto.name }, DUPLICATE_NAME);
     return super.create(dto);
   }
 
@@ -41,12 +38,7 @@ export class InventoryStoresService extends BaseCrudService<InventoryStore> {
     dto: UpdateInventoryStoreDto,
   ): Promise<InventoryStore> {
     if (dto.name) {
-      const existing = await this.storesRepository.findOne({
-        where: { name: dto.name },
-      });
-      if (existing && existing.id !== id) {
-        throw new ConflictException('A store with this name already exists');
-      }
+      await this.assertUnique({ name: dto.name }, DUPLICATE_NAME, id);
     }
     return super.update(id, dto);
   }

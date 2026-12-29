@@ -48,7 +48,7 @@ export function buildDataSourceOptions(
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
     synchronize: env.DB_SYNCHRONIZE === 'true',
-    migrationsRun: env.DB_RUN_MIGRATIONS === 'true',
+    migrationsRun: env.DB_RUN_MIGRATIONS !== 'false',
     logging:
       env.NODE_ENV !== 'production'
         ? ['error', 'warn', 'migration']

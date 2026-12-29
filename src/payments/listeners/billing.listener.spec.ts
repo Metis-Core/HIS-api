@@ -5,6 +5,7 @@ import { ConsultationStartedEvent } from 'src/consultation/events/consultation-s
 import { PatientAdmittedEvent } from 'src/admissions/events/patient-admitted.event';
 import { PrescriptionCancelledEvent } from 'src/pharmacy/events/prescription-cancelled.event';
 import { PrescriptionCreatedEvent } from 'src/pharmacy/events/prescription-created.event';
+import { PrescriptionRemainderClosedEvent } from 'src/pharmacy/events/prescription-remainder-closed.event';
 import { VisitIntenentsEnum } from 'src/queue/enums/visit-type.enum';
 import { VisitCheckedInEvent } from 'src/queue/events/visit-checked-in.event';
 import { QueueEntriesService } from 'src/queue/queue-entries.service';
@@ -18,6 +19,7 @@ const payments = {
   addServiceFee: jest.fn(),
   addPrescriptionCharges: jest.fn(),
   dropPendingChargesFor: jest.fn(),
+  reducePrescriptionChargesToDispensed: jest.fn(),
 };
 const queueEntries = { ensureIntent: jest.fn() };
 const listener = new BillingListener(
@@ -115,18 +117,20 @@ describe('BillingListener', () => {
     );
   });
 
-  it('bills prescribed medicines against the visit and unbills a cancelled prescription', async () => {
+  it('bills prescribed medicines against the visit, each linked to its prescription item', async () => {
     // Arrange
     const lines = [
-      { name: 'Amoxicillin 500 mg Capsule', quantity: 21, unitPrice: 300 },
+      {
+        prescriptionItemId: 'pi1',
+        name: 'Amoxicillin 500 mg Capsule',
+        quantity: 21,
+        unitPrice: 300,
+      },
     ];
 
     // Act
     await listener.onPrescriptionCreated(
       new PrescriptionCreatedEvent('rx1', 'p1', 'd1', 1, 'v1', lines),
-    );
-    await listener.onPrescriptionCancelled(
-      new PrescriptionCancelledEvent('rx1'),
     );
 
     // Assert
@@ -136,7 +140,50 @@ describe('BillingListener', () => {
       lines,
       'd1',
     );
-    expect(payments.dropPendingChargesFor).toHaveBeenCalledWith('rx1');
+  });
+
+  it('keeps what was handed over on the bill when a prescription is cancelled', async () => {
+    // Arrange
+    const lines = [
+      { prescriptionItemId: 'pi1', name: 'Amoxicillin', dispensedQuantity: 10 },
+    ];
+
+    // Act
+    await listener.onPrescriptionCancelled(
+      new PrescriptionCancelledEvent('rx1', lines),
+    );
+
+    // Assert
+    expect(payments.reducePrescriptionChargesToDispensed).toHaveBeenCalledWith(
+      'rx1',
+      lines,
+    );
+    expect(payments.dropPendingChargesFor).not.toHaveBeenCalled();
+  });
+
+  it('bills only what was given when the rest will not be given', async () => {
+    // Arrange
+    const lines = [
+      { prescriptionItemId: 'pi1', name: 'Amoxicillin', dispensedQuantity: 10 },
+      { prescriptionItemId: 'pi2', name: 'Paracetamol', dispensedQuantity: 0 },
+    ];
+
+    // Act
+    await listener.onPrescriptionRemainderClosed(
+      new PrescriptionRemainderClosedEvent(
+        'rx1',
+        'p1',
+        'ph1',
+        'Out of stock',
+        lines,
+      ),
+    );
+
+    // Assert
+    expect(payments.reducePrescriptionChargesToDispensed).toHaveBeenCalledWith(
+      'rx1',
+      lines,
+    );
   });
 
   it('skips prescriptions that are not tied to a visit', async () => {

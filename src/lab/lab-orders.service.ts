@@ -16,7 +16,7 @@ import { LabOrder } from './entities/lab-order.entity';
 import { LabOrderItemStatus } from './enums/lab-order-item-status.enum';
 import { LabOrderStatus } from './enums/lab-order-status.enum';
 import { LabOrderCancelledEvent } from './events/lab-order-cancelled.event';
-import { PaginationQueryDTO, pageWindow, toPage } from 'common/pagination';
+import { PaginationQueryDTO, paginate } from 'common/pagination';
 import { commitThenEmit } from 'common/events/after-commit';
 import { wherePatientMatches } from 'common/utils/query-list';
 import { whereDayRange } from 'common/utils/date-range';
@@ -56,8 +56,7 @@ export class LabOrdersService extends BaseCrudService<LabOrder> {
     return order;
   }
 
-  async search(query: QueryLabOrdersDto): Promise<IPagination<LabOrder>> {
-    const window = pageWindow(query);
+  search(query: QueryLabOrdersDto): Promise<IPagination<LabOrder>> {
     const sortOrder = query.sortOrder ?? 'DESC';
 
     const qb = this.labOrdersRepository
@@ -87,15 +86,12 @@ export class LabOrdersService extends BaseCrudService<LabOrder> {
     if (query.priority)
       qb.andWhere('order.priority = :priority', { priority: query.priority });
 
-    const [items, total] = await qb
-      .orderBy('order.createdAt', sortOrder)
-      // Tie-break on id so rows never repeat or vanish between pages.
-      .addOrderBy('order.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy('order.createdAt', sortOrder)
+        .addOrderBy('order.id', sortOrder),
+      query,
+    );
   }
 
   // Patient history grows for years, so it is paged newest-first like every other list.

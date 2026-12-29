@@ -1,4 +1,5 @@
 import { SelectQueryBuilder } from 'typeorm';
+import { containsPattern } from 'common/utils/like-pattern';
 import { Consultation } from './entities/consultation.entity';
 import { QueryConsultationsDto } from './dto/query-consultations.dto';
 
@@ -35,16 +36,16 @@ const RANGES: ReadonlyArray<{
 ];
 
 const TEXT_MATCH = `(
-  LOWER(consultation.chiefComplaint) LIKE :term OR
-  LOWER(COALESCE(consultation.diagnosis, '')) LIKE :term OR
+  consultation.chiefComplaint ILIKE :term OR
+  consultation.diagnosis ILIKE :term OR
   EXISTS (
     SELECT 1 FROM "consultation_diagnoses" coded
     WHERE coded."consultationId" = consultation.id
-      AND (LOWER(coded.code) LIKE :term OR LOWER(COALESCE(coded.title, '')) LIKE :term)
+      AND (coded.code ILIKE :term OR coded.title ILIKE :term)
   ) OR
-  LOWER(patient.mrn) LIKE :term OR
-  LOWER(patient.firstName) LIKE :term OR
-  LOWER(patient.lastName) LIKE :term
+  patient.mrn ILIKE :term OR
+  patient.firstName ILIKE :term OR
+  patient.lastName ILIKE :term
 )`;
 
 /** Applies the list filters to a query on alias `consultation` joined to `patient`. */
@@ -58,7 +59,7 @@ export function applyConsultationFilters(
   RANGES.filter(({ key }) => query[key]).forEach(({ key, column, op }) =>
     qb.andWhere(`consultation.${column} ${op} :${key}`, { [key]: query[key] }),
   );
-  const term = query.q?.trim().toLowerCase();
-  if (term) qb.andWhere(TEXT_MATCH, { term: `%${term}%` });
+  const term = query.q?.trim();
+  if (term) qb.andWhere(TEXT_MATCH, { term: containsPattern(term) });
   return qb;
 }

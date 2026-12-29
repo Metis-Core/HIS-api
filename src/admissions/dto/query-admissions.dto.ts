@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDTO } from 'common/pagination';
+import { toOptionalBoolean } from 'common/utils/query-list';
 
 export class QueryAdmissionsDTO extends PaginationQueryDTO {
   @IsOptional()
@@ -13,9 +14,7 @@ export class QueryAdmissionsDTO extends PaginationQueryDTO {
 
   /** true = discharged stays only, false = patients still in the ward. */
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === undefined ? undefined : value === true || value === 'true',
-  )
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   discharged?: boolean;
 }

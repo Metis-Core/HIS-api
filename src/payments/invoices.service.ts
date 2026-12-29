@@ -3,11 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Like, Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { IPagination } from 'common/response-format';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import { businessDateOf } from 'common/utils/business-date';
 import { whereDayRange } from 'common/utils/date-range';
 import { dailyNumberPrefix, nextDailyNumber } from 'common/utils/daily-number';
-import { containsPattern } from 'common/utils/like-pattern';
+import { wherePatientMatches } from 'common/utils/query-list';
 import { retryOnUniqueViolation } from 'common/utils/unique-retry';
 import { Visit } from 'src/queue/entities/visit.entity';
 import { ChargeGroup, groupCharges } from './charge-groups';
@@ -66,6 +66,7 @@ export class InvoicesService extends BaseCrudService<Invoice> {
     const [charges, payments] = await Promise.all([
       this.charges.find({
         where: { visitId: invoice.visitId },
+        relations: { priceAdjustedBy: true },
         order: { createdAt: 'ASC' },
       }),
       this.payments.find({
@@ -85,8 +86,7 @@ export class InvoicesService extends BaseCrudService<Invoice> {
     };
   }
 
-  async search(query: QueryInvoicesDto): Promise<IPagination<Invoice>> {
-    const window = pageWindow(query);
+  search(query: QueryInvoicesDto): Promise<IPagination<Invoice>> {
     const sortOrder = query.sortOrder ?? 'DESC';
     const qb = this.invoices
       .createQueryBuilder('invoice')
@@ -96,19 +96,19 @@ export class InvoicesService extends BaseCrudService<Invoice> {
         statuses: query.status,
       });
     }
-    if (query.search?.trim()) {
-      qb.andWhere(
-        `(invoice.number ILIKE :term OR patient.mrn ILIKE :term OR patient.firstName ILIKE :term OR patient.lastName ILIKE :term)`,
-        { term: containsPattern(query.search.trim()) },
-      );
-    }
+    wherePatientMatches(qb, 'patient', query.search, [
+      'invoice.number',
+      'mrn',
+      'firstName',
+      'lastName',
+    ]);
     whereDayRange(qb, 'invoice.createdAt', query);
-    qb.orderBy('invoice.createdAt', sortOrder)
-      .addOrderBy('invoice.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take);
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy('invoice.createdAt', sortOrder)
+        .addOrderBy('invoice.id', sortOrder),
+      query,
+    );
   }
 
   async refresh(manager: EntityManager, invoiceId: string): Promise<Invoice> {

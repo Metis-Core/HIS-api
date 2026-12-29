@@ -2,6 +2,7 @@ export interface LabOrderCreatedItem {
   readonly itemId: string;
   readonly testName: string;
   readonly price: number;
+  readonly minPrice: number | null;
 }
 
 export class LabOrderCreatedEvent {

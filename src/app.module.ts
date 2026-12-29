@@ -6,6 +6,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from 'core/database/database.module';
 import { SecurityModule } from 'core/security/security.module';
+import { PasswordChangeGuard } from 'core/security/password-change.guard';
 import { JwtAuthGuard } from 'core/guards/jwt-auth.guard';
 import { RolesGuard } from 'core/guards/roles.guard';
 import { AppController } from './app.controller';
@@ -29,6 +30,7 @@ import { OtpModule } from './otp/otp.module';
 import { PatientsModule } from './patients/patients.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PharmacyModule } from './pharmacy/pharmacy.module';
+import { PriceListModule } from './price-list/price-list.module';
 import { ServicesModule } from './services/services.module';
 import { TraigeModule } from './traige/traige.module';
 import { UsersModule } from './users/users.module';
@@ -46,6 +48,7 @@ import { DocumentsModule } from './documents/documents.module';
     AvailabilityModule,
     DoctorsModule,
     PharmacyModule,
+    PriceListModule,
     NotificationsModule,
     PaymentsModule,
     OrdersModule,
@@ -71,6 +74,7 @@ import { DocumentsModule } from './documents/documents.module';
     AppService,
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PasswordChangeGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
   ],

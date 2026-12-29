@@ -12,6 +12,8 @@ import {
 } from 'src/orders/events/procedure-order.events';
 import { PrescriptionCancelledEvent } from 'src/pharmacy/events/prescription-cancelled.event';
 import { PrescriptionCreatedEvent } from 'src/pharmacy/events/prescription-created.event';
+import type { DispensedLine } from 'src/pharmacy/events/dispensed-line';
+import { PrescriptionRemainderClosedEvent } from 'src/pharmacy/events/prescription-remainder-closed.event';
 import { ServiceCode } from 'src/services/service-codes';
 import { QueueEntriesService } from 'src/queue/queue-entries.service';
 import { VisitCheckedInEvent } from 'src/queue/events/visit-checked-in.event';
@@ -156,11 +158,26 @@ export class BillingListener {
 
   @OnEvent(PrescriptionCancelledEvent.channel, { async: true })
   async onPrescriptionCancelled(event: PrescriptionCancelledEvent) {
+    await this.billDispensedOnly(event.prescriptionId, event.lines);
+  }
+
+  @OnEvent(PrescriptionRemainderClosedEvent.channel, { async: true })
+  async onPrescriptionRemainderClosed(event: PrescriptionRemainderClosedEvent) {
+    await this.billDispensedOnly(event.prescriptionId, event.lines);
+  }
+
+  private async billDispensedOnly(
+    prescriptionId: string,
+    lines: readonly DispensedLine[],
+  ) {
     try {
-      await this.payments.dropPendingChargesFor(event.prescriptionId);
+      await this.payments.reducePrescriptionChargesToDispensed(
+        prescriptionId,
+        lines,
+      );
     } catch (error) {
       this.logger.error(
-        `Failed to unbill prescription ${event.prescriptionId}`,
+        `Failed to unbill undispensed medicines of prescription ${prescriptionId}`,
         error as Error,
       );
     }
@@ -175,7 +192,12 @@ export class BillingListener {
         event.kind === OrderKind.RADIOLOGY
           ? ChargeSource.RADIOLOGY
           : ChargeSource.SURGERY,
-        { id: event.orderId, name: event.name, price: event.price },
+        {
+          id: event.orderId,
+          name: event.name,
+          price: event.price,
+          minPrice: event.minPrice,
+        },
         event.orderedById,
       );
     } catch (error) {

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { buildPaginationMeta, IPagination } from '../response-format';
 
 export const DEFAULT_PAGE_SIZE = 20;
@@ -49,4 +50,16 @@ export function toPage<T>(
     total,
     meta: buildPaginationMeta(total, window.skip, window.take),
   };
+}
+
+export async function paginate<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+  query: { page?: number; limit?: number } = {},
+): Promise<IPagination<T>> {
+  const window = pageWindow(query);
+  const [items, total] = await qb
+    .skip(window.skip)
+    .take(window.take)
+    .getManyAndCount();
+  return toPage(items, total, window);
 }

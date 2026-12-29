@@ -8,13 +8,20 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { ILike, In, IsNull, Not, Repository } from 'typeorm';
 import { AccountStatus } from 'common/enums/userStatus.enum';
-import { PaginationQueryDTO, pageWindow, toPage } from 'common/pagination';
+import {
+  PaginationQueryDTO,
+  pageWindow,
+  paginate,
+  toPage,
+} from 'common/pagination';
 import { IPagination } from 'common/response-format';
+import { containsPattern } from 'common/utils/like-pattern';
 import { Visit } from 'src/queue/entities/visit.entity';
 import { User } from 'src/users/entities/user.entity';
 import { QueryContactsDto } from './dto/query-contacts.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { Message } from './entities/message.entity';
+import { ConversationReadEvent } from './events/conversation-read.event';
 import { MessageSentEvent } from './events/message-sent.event';
 import { MESSAGE_TEAMS, MessageTeam } from './message-teams';
 import { previewOf } from './message-preview';
@@ -242,6 +249,10 @@ export class MessagesService {
       },
       { readAt: new Date() },
     );
+    this.events.emit(
+      ConversationReadEvent.channel,
+      new ConversationReadEvent(userId, { withUserId: otherId }),
+    );
     return { updated: result.affected ?? 0 };
   }
 
@@ -288,23 +299,21 @@ export class MessagesService {
   }
 
   /** Newest first, each message with its sender so the reader can tell who wrote it. */
-  async teamThread(
+  teamThread(
     userId: string,
     team: MessageTeam,
     query: PaginationQueryDTO,
   ): Promise<IPagination<Message>> {
-    const window = pageWindow(query);
-    const [items, total] = await this.messages
-      .createQueryBuilder('m')
-      .leftJoin('m.sender', 's')
-      .addSelect(['s.id', 's.username', 's.role'])
-      .where(VISIBLE_TEAM_MESSAGES, { userId, team })
-      .orderBy('m.createdAt', 'DESC')
-      .addOrderBy('m.id', 'DESC')
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      this.messages
+        .createQueryBuilder('m')
+        .leftJoin('m.sender', 's')
+        .addSelect(['s.id', 's.username', 's.role'])
+        .where(VISIBLE_TEAM_MESSAGES, { userId, team })
+        .orderBy('m.createdAt', 'DESC')
+        .addOrderBy('m.id', 'DESC'),
+      query,
+    );
   }
 
   async markTeamRead(
@@ -314,6 +323,10 @@ export class MessagesService {
     const result = await this.messages.update(
       { recipientId: userId, teamRole: team, readAt: IsNull() },
       { readAt: new Date() },
+    );
+    this.events.emit(
+      ConversationReadEvent.channel,
+      new ConversationReadEvent(userId, { team }),
     );
     return { updated: result.affected ?? 0 };
   }
@@ -334,9 +347,7 @@ export class MessagesService {
       where: {
         status: AccountStatus.ACTIVE,
         id: Not(userId),
-        ...(search && {
-          username: ILike(`%${search.replace(/[%_\\]/g, '\\$&')}%`),
-        }),
+        ...(search && { username: ILike(containsPattern(search)) }),
       },
       select: { id: true, username: true, role: true },
       order: { username: 'ASC' },

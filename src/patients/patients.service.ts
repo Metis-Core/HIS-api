@@ -8,7 +8,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Between,
-  Brackets,
   FindOptionsWhere,
   ILike,
   LessThanOrEqual,
@@ -31,8 +30,9 @@ import {
 import { ContactsService } from '../contacts/contacts.service';
 import { BaseCrudService } from '../../common/services/crud.service';
 import { IPagination } from '../../common/response-format';
-import { pageWindow, toPage } from '../../common/pagination';
+import { paginate } from '../../common/pagination';
 import { containsPattern } from '../../common/utils/like-pattern';
+import { wherePatientMatches } from '../../common/utils/query-list';
 
 const SEARCHABLE_FIELDS = [
   'firstName',
@@ -151,41 +151,24 @@ export class PatientsService extends BaseCrudService<Patient> {
     return patient;
   }
 
-  async search(
+  search(
     query: PatientFiltersDto,
     scope: PatientScope = PatientScope.ALL,
   ): Promise<IPagination<Patient>> {
     const { page, limit, sortOrder = 'DESC', search, ...filters } = query;
-    const window = pageWindow({ page, limit });
     const qb = this.patientsRepository
       .createQueryBuilder('patient')
       .leftJoinAndSelect('patient.contact', 'contact')
       .where(this.buildWhere(filters))
       .orderBy('patient.createdAt', sortOrder)
-      .addOrderBy('patient.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take);
+      .addOrderBy('patient.id', sortOrder);
 
     const condition = scopeCondition(scope);
     if (condition) qb.andWhere(condition);
 
-    // Every word must match some identifying field, so "jane nakato" finds Jane Nakato.
-    const words = search?.trim().split(/\s+/).filter(Boolean) ?? [];
-    words.forEach((word, index) => {
-      const param = `term${index}`;
-      qb.andWhere(
-        new Brackets((sub) => {
-          SEARCHABLE_FIELDS.forEach((field) =>
-            sub.orWhere(`patient.${field} ILIKE :${param}`, {
-              [param]: containsPattern(word),
-            }),
-          );
-        }),
-      );
-    });
+    wherePatientMatches(qb, 'patient', search, SEARCHABLE_FIELDS);
 
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(qb, { page, limit });
   }
 
   private buildWhere(

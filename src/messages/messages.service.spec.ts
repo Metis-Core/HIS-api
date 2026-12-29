@@ -6,6 +6,7 @@ import { AccountStatus } from 'common/enums/userStatus.enum';
 import { Visit } from 'src/queue/entities/visit.entity';
 import { User } from 'src/users/entities/user.entity';
 import { Message } from './entities/message.entity';
+import { ConversationReadEvent } from './events/conversation-read.event';
 import { MessageSentEvent } from './events/message-sent.event';
 import { previewOf } from './message-preview';
 import { MessagesService } from './messages.service';
@@ -151,6 +152,22 @@ describe('MessagesService', () => {
     expect(messages.update).toHaveBeenCalledWith(
       expect.objectContaining({ recipientId: 'me', senderId: 'them' }),
       expect.objectContaining({ readAt: expect.any(Date) as Date }),
+    );
+  });
+
+  it('announces a read conversation so its notifications stop counting', async () => {
+    messages.update.mockResolvedValue({ affected: 1 });
+
+    await service.markRead('me', 'them');
+    await service.markTeamRead('me', 'pharmacy');
+
+    expect(events.emit).toHaveBeenCalledWith(
+      ConversationReadEvent.channel,
+      new ConversationReadEvent('me', { withUserId: 'them' }),
+    );
+    expect(events.emit).toHaveBeenCalledWith(
+      ConversationReadEvent.channel,
+      new ConversationReadEvent('me', { team: 'pharmacy' }),
     );
   });
 });

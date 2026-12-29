@@ -1,14 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import { IPagination } from 'common/response-format';
 import { BaseCrudService } from 'common/services/crud.service';
+import { containsPattern, escapeLike } from 'common/utils/like-pattern';
 import { QueryDiagnosisCodesDTO } from './dto/query-diagnosis-codes.dto';
 import { DiagnosisCode } from './entities/diagnosis-code.entity';
-
-// LIKE wildcards in the search box are matched literally.
-const escapeLike = (term: string): string => term.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class DiagnosisCodesService extends BaseCrudService<DiagnosisCode> {
@@ -20,10 +18,7 @@ export class DiagnosisCodesService extends BaseCrudService<DiagnosisCode> {
   }
 
   /** Codes matching the search, best match first: exact code, code prefix, then title words. */
-  async search(
-    query: QueryDiagnosisCodesDTO,
-  ): Promise<IPagination<DiagnosisCode>> {
-    const window = pageWindow(query);
+  search(query: QueryDiagnosisCodesDTO): Promise<IPagination<DiagnosisCode>> {
     const qb = this.codes.createQueryBuilder('dc');
     if (query.system)
       qb.andWhere('dc.system = :system', { system: query.system });
@@ -32,7 +27,7 @@ export class DiagnosisCodesService extends BaseCrudService<DiagnosisCode> {
       const like = escapeLike(term.replace(/\./g, ''));
       qb.andWhere(
         `(REPLACE(LOWER(dc.code), '.', '') LIKE :prefix OR LOWER(dc.title) LIKE :anywhere)`,
-        { prefix: `${like}%`, anywhere: `%${escapeLike(term)}%` },
+        { prefix: `${like}%`, anywhere: containsPattern(term) },
       )
         .addSelect(
           `CASE WHEN REPLACE(LOWER(dc.code), '.', '') = :exact THEN 0 WHEN REPLACE(LOWER(dc.code), '.', '') LIKE :prefix THEN 1 ELSE 2 END`,
@@ -41,9 +36,7 @@ export class DiagnosisCodesService extends BaseCrudService<DiagnosisCode> {
         .setParameter('exact', term.replace(/\./g, ''))
         .orderBy('rank', 'ASC');
     }
-    qb.addOrderBy('dc.code', 'ASC').skip(window.skip).take(window.take);
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(qb.addOrderBy('dc.code', 'ASC'), query);
   }
 
   async findByIds(ids: string[]): Promise<DiagnosisCode[]> {

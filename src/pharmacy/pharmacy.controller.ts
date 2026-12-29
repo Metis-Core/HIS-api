@@ -15,6 +15,8 @@ import { CurrentUser } from 'common/decorators/current-user.decorator';
 import { Roles } from 'common/decorators/roles.decorator';
 import { UserRole } from 'common/enums/userRoles.enum';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
+import { formatResponse } from 'common/response-format';
+import { CloseRemainingDto } from './dto/close-remaining.dto';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
 import { DispensePrescriptionDto } from './dto/dispense-prescription.dto';
 import { QueryPrescriptionsDto } from './dto/query-prescriptions.dto';
@@ -78,13 +80,23 @@ export class PharmacyController {
   }
 
   @Post('prescriptions/:id/dispense')
-  @Roles(UserRole.PHARMACIST, UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @Roles(RoleGroups.DISPENSERS)
   dispense(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DispensePrescriptionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pharmacyService.dispense(id, dto, user.id);
+  }
+
+  @Post('prescriptions/:id/close-remaining')
+  @Roles(RoleGroups.DISPENSERS)
+  @HttpCode(HttpStatus.OK)
+  async closeRemaining(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CloseRemainingDto,
+  ) {
+    return formatResponse(await this.pharmacyService.closeRemaining(id, dto));
   }
 
   @Get('prescriptions/:id/dispenses')

@@ -16,7 +16,8 @@ import { InventoryTransaction } from './entities/inventory-transaction.entity';
 import { InventoryTransactionType } from './enums/inventoryTransactionType.enum';
 import { QuantityUnit } from './enums/quantity-unit.enum';
 import { StockLowEvent } from './events/stock-low.event';
-import { PaginationQueryDTO, pageWindow, toPage } from 'common/pagination';
+import { PaginationQueryDTO, paginate } from 'common/pagination';
+import { containsPattern } from 'common/utils/like-pattern';
 import { QueryInventoryStockDTO } from './dto/query-inventory-stock.dto';
 import {
   assertItemInScope,
@@ -57,11 +58,10 @@ export class InventoryStockService {
   ) {}
 
   /** Stock rows A→Z by item name (a reference list), optionally narrowed to a store, items or a search. */
-  async getStockLevels(
+  getStockLevels(
     query: QueryInventoryStockDTO = {},
     scope: InventoryScope = FULL_INVENTORY_SCOPE,
   ): Promise<IPagination<InventoryStock>> {
-    const window = pageWindow(query);
     const sortOrder = query.sortOrder ?? 'ASC';
     const qb = this.stockRepository
       .createQueryBuilder('stock')
@@ -76,20 +76,17 @@ export class InventoryStockService {
       qb.andWhere('stock.itemId IN (:...itemIds)', { itemIds: query.itemIds });
     }
     if (query.search?.trim()) {
-      const term = `%${query.search.trim().toLowerCase()}%`;
-      qb.andWhere(
-        '(LOWER(item.name) LIKE :term OR LOWER(item.sku) LIKE :term)',
-        { term },
-      );
+      qb.andWhere('(item.name ILIKE :term OR item.sku ILIKE :term)', {
+        term: containsPattern(query.search.trim()),
+      });
     }
-    const [items, total] = await qb
-      .orderBy('item.name', sortOrder)
-      .addOrderBy('store.name', 'ASC')
-      .addOrderBy('stock.id', 'ASC')
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy('item.name', sortOrder)
+        .addOrderBy('store.name', 'ASC')
+        .addOrderBy('stock.id', 'ASC'),
+      query,
+    );
   }
 
   async getStockFor(
@@ -129,13 +126,23 @@ export class InventoryStockService {
   /** Emits a low-stock event only when this movement pushed the balance down to or below the minimum. */
   async notifyIfLow(txn: InventoryTransaction): Promise<void> {
     if (!NEGATIVE_TXN_TYPES.has(txn.type)) return;
-    const item = await this.itemsRepository.findOne({ where: { id: txn.itemId } });
+    const item = await this.itemsRepository.findOne({
+      where: { id: txn.itemId },
+    });
     if (!item) return;
     const previousBalance = txn.runningBalance + txn.quantity;
-    if (previousBalance > item.minStockLevel && txn.runningBalance <= item.minStockLevel) {
+    if (
+      previousBalance > item.minStockLevel &&
+      txn.runningBalance <= item.minStockLevel
+    ) {
       this.eventEmitter.emit(
         StockLowEvent.name,
-        new StockLowEvent(txn.itemId, txn.storeId, txn.runningBalance, item.minStockLevel),
+        new StockLowEvent(
+          txn.itemId,
+          txn.storeId,
+          txn.runningBalance,
+          item.minStockLevel,
+        ),
       );
     }
   }
@@ -150,10 +157,14 @@ export class InventoryStockService {
       throw new BadRequestException('Quantity must be positive');
     }
 
-    const item = await manager.findOne(InventoryItem, { where: { id: dto.itemId } });
+    const item = await manager.findOne(InventoryItem, {
+      where: { id: dto.itemId },
+    });
     if (!item) throw new NotFoundException('Inventory item not found');
 
-    const store = await manager.findOne(InventoryStore, { where: { id: dto.storeId } });
+    const store = await manager.findOne(InventoryStore, {
+      where: { id: dto.storeId },
+    });
     if (!store) throw new NotFoundException('Store not found');
     // Lab staff move only lab items in lab stores; a transfer may still send them elsewhere.
     assertItemInScope(scope, item);
@@ -161,19 +172,26 @@ export class InventoryStockService {
 
     // Stock is always held in base units (e.g. tablets); packs are converted here.
     const quantity =
-      dto.quantityUnit === QuantityUnit.PACK ? dto.quantity * item.packSize : dto.quantity;
+      dto.quantityUnit === QuantityUnit.PACK
+        ? dto.quantity * item.packSize
+        : dto.quantity;
 
     if (dto.type === InventoryTransactionType.TRANSFER_OUT) {
       if (!dto.counterpartStoreId) {
-        throw new BadRequestException('counterpartStoreId is required for transfers');
+        throw new BadRequestException(
+          'counterpartStoreId is required for transfers',
+        );
       }
       if (dto.counterpartStoreId === dto.storeId) {
-        throw new BadRequestException('Cannot transfer stock to the same store');
+        throw new BadRequestException(
+          'Cannot transfer stock to the same store',
+        );
       }
       const counterpart = await manager.findOne(InventoryStore, {
         where: { id: dto.counterpartStoreId },
       });
-      if (!counterpart) throw new NotFoundException('Counterpart store not found');
+      if (!counterpart)
+        throw new NotFoundException('Counterpart store not found');
     }
 
     const primary = await this.applyStockChange(
@@ -194,18 +212,21 @@ export class InventoryStockService {
         InventoryTransactionType.TRANSFER_IN,
         quantity,
         performedById,
-        { ...dto, storeId: dto.counterpartStoreId!, counterpartStoreId: dto.storeId },
+        {
+          ...dto,
+          storeId: dto.counterpartStoreId!,
+          counterpartStoreId: dto.storeId,
+        },
       );
     }
 
     return primary;
   }
 
-  async searchTransactions(
+  searchTransactions(
     query: QueryInventoryTransactionsDto,
     scope: InventoryScope = FULL_INVENTORY_SCOPE,
   ): Promise<IPagination<InventoryTransaction>> {
-    const window = pageWindow(query);
     const sortOrder = query.sortOrder ?? 'DESC';
 
     const qb = this.transactionsRepository
@@ -216,20 +237,20 @@ export class InventoryStockService {
     scopeItems(qb, 'item', scope);
     scopeStores(qb, 'store', scope);
 
-    if (query.storeId) qb.andWhere('txn.storeId = :storeId', { storeId: query.storeId });
-    if (query.itemId) qb.andWhere('txn.itemId = :itemId', { itemId: query.itemId });
+    if (query.storeId)
+      qb.andWhere('txn.storeId = :storeId', { storeId: query.storeId });
+    if (query.itemId)
+      qb.andWhere('txn.itemId = :itemId', { itemId: query.itemId });
     if (query.type) qb.andWhere('txn.type = :type', { type: query.type });
-    if (query.performedById) qb.andWhere('txn.performedById = :performedById', { performedById: query.performedById });
+    if (query.performedById)
+      qb.andWhere('txn.performedById = :performedById', {
+        performedById: query.performedById,
+      });
 
-    const [items, total] = await qb
-      .orderBy('txn.createdAt', sortOrder)
-      // Tie-break on id so rows never repeat or vanish between pages.
-      .addOrderBy('txn.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-
-    return toPage(items, total, window);
+    return paginate(
+      qb.orderBy('txn.createdAt', sortOrder).addOrderBy('txn.id', sortOrder),
+      query,
+    );
   }
 
   // Most urgent first (lowest quantity), not newest: this list is a restock to-do.
@@ -237,7 +258,6 @@ export class InventoryStockService {
     query: PaginationQueryDTO = {},
     scope: InventoryScope = FULL_INVENTORY_SCOPE,
   ): Promise<IPagination<InventoryStock & { minStockLevel: number }>> {
-    const window = pageWindow(query);
     const qb = this.stockRepository
       .createQueryBuilder('stock')
       .innerJoinAndSelect('stock.item', 'item')
@@ -245,17 +265,17 @@ export class InventoryStockService {
       .where('stock.quantity <= item.minStockLevel');
     scopeItems(qb, 'item', scope);
     scopeStores(qb, 'store', scope);
-    const [rows, total] = await qb
-      .orderBy('stock.quantity', 'ASC')
-      .addOrderBy('item.name', 'ASC')
-      .addOrderBy('stock.id', 'ASC')
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-    const items = rows.map((r) =>
+    const page = await paginate(
+      qb
+        .orderBy('stock.quantity', 'ASC')
+        .addOrderBy('item.name', 'ASC')
+        .addOrderBy('stock.id', 'ASC'),
+      query,
+    );
+    const items = page.items.map((r) =>
       Object.assign(r, { minStockLevel: r.item.minStockLevel }),
     );
-    return toPage(items, total, window);
+    return { ...page, items };
   }
 
   private async applyStockChange(

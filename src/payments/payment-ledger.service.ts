@@ -8,7 +8,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Like, Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { IPagination } from 'common/response-format';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import { businessDateOf } from 'common/utils/business-date';
 import { whereDayRange } from 'common/utils/date-range';
 import { dailyNumberPrefix, nextDailyNumber } from 'common/utils/daily-number';
@@ -136,8 +136,7 @@ export class PaymentLedgerService extends BaseCrudService<Payment> {
     return payment;
   }
 
-  async search(query: QueryPaymentsDto): Promise<IPagination<Payment>> {
-    const window = pageWindow(query);
+  search(query: QueryPaymentsDto): Promise<IPagination<Payment>> {
     const sortOrder = query.sortOrder ?? 'DESC';
     const qb = this.payments
       .createQueryBuilder('payment')
@@ -159,12 +158,12 @@ export class PaymentLedgerService extends BaseCrudService<Payment> {
       });
     }
     whereDayRange(qb, 'payment.businessDate', query);
-    qb.orderBy('payment.receivedAt', sortOrder)
-      .addOrderBy('payment.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take);
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb
+        .orderBy('payment.receivedAt', sortOrder)
+        .addOrderBy('payment.id', sortOrder),
+      query,
+    );
   }
 
   private async assertDayOpen(

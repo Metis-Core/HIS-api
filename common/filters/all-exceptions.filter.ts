@@ -40,17 +40,17 @@ const codeFor = (status: number): string => HttpStatus[status] ?? 'ERROR';
 function fromHttpException(exception: HttpException): ResolvedError {
   const status = exception.getStatus();
   const response = exception.getResponse();
-  const raw =
+  const { message: raw, code } =
     typeof response === 'string'
-      ? response
-      : (response as { message?: unknown }).message;
+      ? { message: response, code: undefined }
+      : (response as { message?: unknown; code?: unknown });
   const messages = Array.isArray(raw)
     ? raw.map(String)
     : [typeof raw === 'string' ? raw : exception.message];
   return {
     status,
     body: {
-      code: codeFor(status),
+      code: typeof code === 'string' ? code : codeFor(status),
       message: messages.join(', '),
       ...(messages.length > 1 ? { details: messages } : {}),
     },

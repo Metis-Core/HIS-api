@@ -1,9 +1,14 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IPagination } from 'common/response-format';
-import { pageWindow, toPage } from 'common/pagination';
-import { BaseCrudService } from '../../common/services/crud.service';
+import { paginate } from 'common/pagination';
+import { BaseCrudService } from 'common/services/crud.service';
+import { containsPattern } from 'common/utils/like-pattern';
+import {
+  assertMinimumWithinPrice,
+  assertUpdatedMinimum,
+} from 'common/utils/minimum-price';
 import { CreateServiceDTO } from './dto/create-service.dto';
 import { QueryServicesDTO } from './dto/query-services.dto';
 import { UpdateServiceDTO } from './dto/update-service.dto';
@@ -21,54 +26,27 @@ export class ServicesService extends BaseCrudService<Service> {
     super(servicesRepository);
   }
 
-  override async create(entity: CreateServiceDTO): Promise<Service> {
-    await this.assertUnique(entity.name, entity.code);
-    return super.create(entity);
+  override async create(dto: CreateServiceDTO): Promise<Service> {
+    await this.assertNameAndCodeFree(dto.name, dto.code);
+    assertMinimumWithinPrice(dto.fee, dto.minFee);
+    return super.create(dto);
   }
 
-  private async assertUnique(
-    name?: string,
-    code?: string,
-    excludeId?: string,
-  ): Promise<void> {
-    if (name) {
-      const byName = await this.servicesRepository.findOne({ where: { name } });
-      if (byName && byName.id !== excludeId) {
-        throw new ConflictException('A service with this name already exists');
-      }
-    }
-    if (code) {
-      const byCode = await this.servicesRepository.findOne({ where: { code } });
-      if (byCode && byCode.id !== excludeId) {
-        throw new ConflictException('A service with this code already exists');
-      }
-    }
-  }
-
-  async findAllPaginated(
-    query: QueryServicesDTO,
-  ): Promise<IPagination<Service>> {
-    const window = pageWindow(query);
+  findAllPaginated(query: QueryServicesDTO): Promise<IPagination<Service>> {
     const sortOrder = query.sortOrder ?? 'ASC';
     const qb = this.servicesRepository.createQueryBuilder('service');
-
-    if (query.search) {
-      qb.andWhere('LOWER(service.name) LIKE :search', {
-        search: `%${query.search.toLowerCase()}%`,
+    if (query.search?.trim()) {
+      qb.andWhere('service.name ILIKE :term', {
+        term: containsPattern(query.search.trim()),
       });
     }
     if (query.isActive !== undefined) {
       qb.andWhere('service.isActive = :isActive', { isActive: query.isActive });
     }
-
-    const [items, total] = await qb
-      .orderBy('service.name', sortOrder)
-      .addOrderBy('service.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-
-    return toPage(items, total, window);
+    return paginate(
+      qb.orderBy('service.name', sortOrder).addOrderBy('service.id', sortOrder),
+      query,
+    );
   }
 
   findActiveByCode(code: string): Promise<Service | null> {
@@ -100,7 +78,33 @@ export class ServicesService extends BaseCrudService<Service> {
   }
 
   override async update(id: string, dto: UpdateServiceDTO): Promise<Service> {
-    await this.assertUnique(dto.name, dto.code, id);
+    await this.assertNameAndCodeFree(dto.name, dto.code, id);
+    const current = await this.findOne(id);
+    assertUpdatedMinimum(
+      { price: current.fee, minimum: current.minFee },
+      { price: dto.fee, minimum: dto.minFee },
+    );
     return super.update(id, dto);
+  }
+
+  private async assertNameAndCodeFree(
+    name?: string,
+    code?: string,
+    excludeId?: string,
+  ): Promise<void> {
+    if (name) {
+      await this.assertUnique(
+        { name },
+        'A service with this name already exists',
+        excludeId,
+      );
+    }
+    if (code) {
+      await this.assertUnique(
+        { code },
+        'A service with this code already exists',
+        excludeId,
+      );
+    }
   }
 }

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Department } from 'common/enums/department.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { QueueEntry } from './entities/queue-entry.entity';
@@ -20,6 +20,7 @@ import {
   QueueEntryStartedEvent,
 } from './events/queue.events';
 import { intentDepartmentMap } from './intent-department.map';
+import { consultationStageIntent } from './journey/consultation-stage';
 import { canActOnStage } from './journey/department-access.policy';
 import { PlannedStage, planDoctorRouting } from './journey/routing-plan';
 import { assertTransition } from './queue-state-machine';
@@ -60,21 +61,20 @@ export class QueueEntriesService {
       .where('entry.department = :department', { department })
       .andWhere('entry.status IN (:...statuses)', { statuses });
     if (doctorId) {
-      query.andWhere(
-        new Brackets((mine) =>
-          mine
-            .where('visit.assignedDoctorId = :doctorId', { doctorId })
-            .orWhere(
-              `visit.assignedDoctorId IS NULL AND NOT EXISTS (
-              SELECT 1 FROM "queue_entries" earlier
-              WHERE earlier."visitId" = entry."visitId"
-                AND earlier."deletedAt" IS NULL
-                AND earlier."sequenceNumber" < entry."sequenceNumber"
-                AND earlier."status" IN (:...open))`,
-              { open: OPEN_STATUSES },
-            ),
-        ),
-      );
+      query
+        .andWhere(
+          '(visit.assignedDoctorId = :doctorId OR visit.assignedDoctorId IS NULL)',
+          { doctorId },
+        )
+        .andWhere(
+          `NOT EXISTS (
+          SELECT 1 FROM "queue_entries" earlier
+          WHERE earlier."visitId" = entry."visitId"
+            AND earlier."deletedAt" IS NULL
+            AND earlier."sequenceNumber" < entry."sequenceNumber"
+            AND earlier."status" IN (:...open))`,
+          { open: OPEN_STATUSES },
+        );
     }
     return query
       .orderBy('entry.priority', 'DESC')
@@ -140,11 +140,29 @@ export class QueueEntriesService {
 
   async start(id: string, actor: StageActor): Promise<QueueEntry> {
     const entry = await this.findOneForActor(id, actor);
-    const userId = actor.id;
+    return this.beginService(entry, actor.id);
+  }
+
+  async startConsultationStage(
+    visitId: string,
+    department: Department,
+    doctorId: string,
+  ): Promise<QueueEntry | null> {
+    const intent = consultationStageIntent(department);
+    if (!intent) return null;
+    const stage = await this.ensureIntent(visitId, intent);
+    if (!stage || stage.status === QueueEntryStatus.IN_SERVICE) return stage;
+    return this.beginService(await this.findOneOrFail(stage.id), doctorId);
+  }
+
+  private async beginService(
+    entry: QueueEntry,
+    servedById: string,
+  ): Promise<QueueEntry> {
     assertTransition(entry.status, QueueEntryStatus.IN_SERVICE);
     entry.status = QueueEntryStatus.IN_SERVICE;
     entry.startedAt = new Date();
-    entry.servedById = userId;
+    entry.servedById = servedById;
     await this.entries.save(entry);
     this.emit(QueueEntryStartedEvent, entry);
     return entry;
@@ -221,6 +239,21 @@ export class QueueEntriesService {
     });
     if (!entry) return null;
     return this.complete(entry.id);
+  }
+
+  async returnToWaitingFor(
+    visitId: string,
+    department: Department,
+  ): Promise<QueueEntry | null> {
+    const entry = await this.entries.findOne({
+      where: { visitId, department, status: QueueEntryStatus.IN_SERVICE },
+      order: { sequenceNumber: 'ASC' },
+    });
+    if (!entry) return null;
+    entry.status = QueueEntryStatus.CALLED;
+    entry.startedAt = null;
+    entry.servedById = null;
+    return this.entries.save(entry);
   }
 
   async appendIntents(

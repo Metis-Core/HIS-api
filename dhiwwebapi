@@ -1,0 +1,526 @@
+{
+  "resources": [
+    {
+      "displayName": "Category Option Combos",
+      "singular": "categoryOptionCombo",
+      "plural": "categoryOptionCombos",
+      "href": "https://eregisters.health.go.ug/api/categoryOptionCombos"
+    },
+    {
+      "displayName": "Event Filters",
+      "singular": "eventFilter",
+      "plural": "eventFilters",
+      "href": "https://eregisters.health.go.ug/api/eventFilters"
+    },
+    {
+      "displayName": "Tracked Entity Attributes",
+      "singular": "trackedEntityAttribute",
+      "plural": "trackedEntityAttributes",
+      "href": "https://eregisters.health.go.ug/api/trackedEntityAttributes"
+    },
+    {
+      "displayName": "Documents",
+      "singular": "document",
+      "plural": "documents",
+      "href": "https://eregisters.health.go.ug/api/documents"
+    },
+    {
+      "displayName": "Program Rules",
+      "singular": "programRule",
+      "plural": "programRules",
+      "href": "https://eregisters.health.go.ug/api/programRules"
+    },
+    {
+      "displayName": "Data Stores",
+      "singular": "dataStore",
+      "plural": "dataStores",
+      "href": "https://eregisters.health.go.ug/api/dataStore"
+    },
+    {
+      "displayName": "Analytics Table Hooks",
+      "singular": "analyticsTableHook",
+      "plural": "analyticsTableHooks",
+      "href": "https://eregisters.health.go.ug/api/analyticsTableHooks"
+    },
+    {
+      "displayName": "Data Entry Forms",
+      "singular": "dataEntryForm",
+      "plural": "dataEntryForms",
+      "href": "https://eregisters.health.go.ug/api/dataEntryForms"
+    },
+    {
+      "displayName": "Reports",
+      "singular": "report",
+      "plural": "reports",
+      "href": "https://eregisters.health.go.ug/api/reports"
+    },
+    {
+      "displayName": "Program Indicator Groups",
+      "singular": "programIndicatorGroup",
+      "plural": "programIndicatorGroups",
+      "href": "https://eregisters.health.go.ug/api/programIndicatorGroups"
+    },
+    {
+      "displayName": "Organisation Units",
+      "singular": "organisationUnit",
+      "plural": "organisationUnits",
+      "href": "https://eregisters.health.go.ug/api/organisationUnits"
+    },
+    {
+      "displayName": "Program Rule Actions",
+      "singular": "programRuleAction",
+      "plural": "programRuleActions",
+      "href": "https://eregisters.health.go.ug/api/programRuleActions"
+    },
+    {
+      "displayName": "Organisation Unit Levels",
+      "singular": "organisationUnitLevel",
+      "plural": "organisationUnitLevels",
+      "href": "https://eregisters.health.go.ug/api/organisationUnitLevels"
+    },
+    {
+      "displayName": "Interpretations",
+      "singular": "interpretation",
+      "plural": "interpretations",
+      "href": "https://eregisters.health.go.ug/api/interpretations"
+    },
+    {
+      "displayName": "Data Approval Workflows",
+      "singular": "dataApprovalWorkflow",
+      "plural": "dataApprovalWorkflows",
+      "href": "https://eregisters.health.go.ug/api/dataApprovalWorkflows"
+    },
+    {
+      "displayName": "Tracked Entity Types",
+      "singular": "trackedEntityType",
+      "plural": "trackedEntityTypes",
+      "href": "https://eregisters.health.go.ug/api/trackedEntityTypes"
+    },
+    {
+      "displayName": "Validation Rule Groups",
+      "singular": "validationRuleGroup",
+      "plural": "validationRuleGroups",
+      "href": "https://eregisters.health.go.ug/api/validationRuleGroups"
+    },
+    {
+      "displayName": "Options",
+      "singular": "option",
+      "plural": "options",
+      "href": "https://eregisters.health.go.ug/api/options"
+    },
+    {
+      "displayName": "Indicator Group Sets",
+      "singular": "indicatorGroupSet",
+      "plural": "indicatorGroupSets",
+      "href": "https://eregisters.health.go.ug/api/indicatorGroupSets"
+    },
+    {
+      "displayName": "Program Indicators",
+      "singular": "programIndicator",
+      "plural": "programIndicators",
+      "href": "https://eregisters.health.go.ug/api/programIndicators"
+    },
+    {
+      "displayName": "Program Data Elements",
+      "singular": "programDataElement",
+      "plural": "programDataElements",
+      "href": "https://eregisters.health.go.ug/api/programDataElements"
+    },
+    {
+      "displayName": "Indicators",
+      "singular": "indicator",
+      "plural": "indicators",
+      "href": "https://eregisters.health.go.ug/api/indicators"
+    },
+    {
+      "displayName": "Dashboard Items",
+      "singular": "dashboardItem",
+      "plural": "dashboardItems",
+      "href": "https://eregisters.health.go.ug/api/dashboardItems"
+    },
+    {
+      "displayName": "Data Element Group Sets",
+      "singular": "dataElementGroupSet",
+      "plural": "dataElementGroupSets",
+      "href": "https://eregisters.health.go.ug/api/dataElementGroupSets"
+    },
+    {
+      "displayName": "Job Configurations",
+      "singular": "jobConfiguration",
+      "plural": "jobConfigurations",
+      "href": "https://eregisters.health.go.ug/api/jobConfigurations"
+    },
+    {
+      "displayName": "Program Sections",
+      "singular": "programSection",
+      "plural": "programSections",
+      "href": "https://eregisters.health.go.ug/api/programSections"
+    },
+    {
+      "displayName": "Routes",
+      "singular": "route",
+      "plural": "routes",
+      "href": "https://eregisters.health.go.ug/api/routes"
+    },
+    {
+      "displayName": "Event Reports",
+      "singular": "eventReport",
+      "plural": "eventReports",
+      "href": "https://eregisters.health.go.ug/api/eventReports"
+    },
+    {
+      "displayName": "Aggregate Data Exchanges",
+      "singular": "aggregateDataExchange",
+      "plural": "aggregateDataExchanges",
+      "href": "https://eregisters.health.go.ug/api/aggregateDataExchanges"
+    },
+    {
+      "displayName": "Programs",
+      "singular": "program",
+      "plural": "programs",
+      "href": "https://eregisters.health.go.ug/api/programs"
+    },
+    {
+      "displayName": "Message Conversations",
+      "singular": "messageConversation",
+      "plural": "messageConversations",
+      "href": "https://eregisters.health.go.ug/api/messageConversations"
+    },
+    {
+      "displayName": "Map Views",
+      "singular": "mapView",
+      "plural": "mapViews",
+      "href": "https://eregisters.health.go.ug/api/mapViews"
+    },
+    {
+      "displayName": "Sections",
+      "singular": "section",
+      "plural": "sections",
+      "href": "https://eregisters.health.go.ug/api/sections"
+    },
+    {
+      "displayName": "External Map Layers",
+      "singular": "externalMapLayer",
+      "plural": "externalMapLayers",
+      "href": "https://eregisters.health.go.ug/api/externalMapLayers"
+    },
+    {
+      "displayName": "Data Approval Levels",
+      "singular": "dataApprovalLevel",
+      "plural": "dataApprovalLevels",
+      "href": "https://eregisters.health.go.ug/api/dataApprovalLevels"
+    },
+    {
+      "displayName": "Category Option Group Sets",
+      "singular": "categoryOptionGroupSet",
+      "plural": "categoryOptionGroupSets",
+      "href": "https://eregisters.health.go.ug/api/categoryOptionGroupSets"
+    },
+    {
+      "displayName": "Validation Rules",
+      "singular": "validationRule",
+      "plural": "validationRules",
+      "href": "https://eregisters.health.go.ug/api/validationRules"
+    },
+    {
+      "displayName": "Proposals",
+      "singular": "proposal",
+      "plural": "proposals",
+      "href": "https://eregisters.health.go.ug/api/metadata/proposals"
+    },
+    {
+      "displayName": "Metadata Versions",
+      "singular": "metadataVersion",
+      "plural": "metadataVersions",
+      "href": "https://eregisters.health.go.ug/api/metadata/version"
+    },
+    {
+      "displayName": "Category Options",
+      "singular": "categoryOption",
+      "plural": "categoryOptions",
+      "href": "https://eregisters.health.go.ug/api/categoryOptions"
+    },
+    {
+      "displayName": "Data Element Groups",
+      "singular": "dataElementGroup",
+      "plural": "dataElementGroups",
+      "href": "https://eregisters.health.go.ug/api/dataElementGroups"
+    },
+    {
+      "displayName": "Option Sets",
+      "singular": "optionSet",
+      "plural": "optionSets",
+      "href": "https://eregisters.health.go.ug/api/optionSets"
+    },
+    {
+      "displayName": "Organisation Unit Groups",
+      "singular": "organisationUnitGroup",
+      "plural": "organisationUnitGroups",
+      "href": "https://eregisters.health.go.ug/api/organisationUnitGroups"
+    },
+    {
+      "displayName": "Program Stage Working Lists",
+      "singular": "programStageWorkingList",
+      "plural": "programStageWorkingLists",
+      "href": "https://eregisters.health.go.ug/api/programStageWorkingLists"
+    },
+    {
+      "displayName": "Option Group Sets",
+      "singular": "optionGroupSet",
+      "plural": "optionGroupSets",
+      "href": "https://eregisters.health.go.ug/api/optionGroupSets"
+    },
+    {
+      "displayName": "Dashboards",
+      "singular": "dashboard",
+      "plural": "dashboards",
+      "href": "https://eregisters.health.go.ug/api/dashboards"
+    },
+    {
+      "displayName": "Event Hooks",
+      "singular": "eventHook",
+      "plural": "eventHooks",
+      "href": "https://eregisters.health.go.ug/api/eventHooks"
+    },
+    {
+      "displayName": "Api Token",
+      "singular": "apiToken",
+      "plural": "apiToken",
+      "href": "https://eregisters.health.go.ug/api/apiToken"
+    },
+    {
+      "displayName": "Category Combos",
+      "singular": "categoryCombo",
+      "plural": "categoryCombos",
+      "href": "https://eregisters.health.go.ug/api/categoryCombos"
+    },
+    {
+      "displayName": "Relationship Types",
+      "singular": "relationshipType",
+      "plural": "relationshipTypes",
+      "href": "https://eregisters.health.go.ug/api/relationshipTypes"
+    },
+    {
+      "displayName": "Tracked Entity Instance Filters",
+      "singular": "trackedEntityInstanceFilter",
+      "plural": "trackedEntityInstanceFilters",
+      "href": "https://eregisters.health.go.ug/api/trackedEntityInstanceFilters"
+    },
+    {
+      "displayName": "Option Groups",
+      "singular": "optionGroup",
+      "plural": "optionGroups",
+      "href": "https://eregisters.health.go.ug/api/optionGroups"
+    },
+    {
+      "displayName": "Visualizations",
+      "singular": "visualization",
+      "plural": "visualizations",
+      "href": "https://eregisters.health.go.ug/api/visualizations"
+    },
+    {
+      "displayName": "Data Elements",
+      "singular": "dataElement",
+      "plural": "dataElements",
+      "href": "https://eregisters.health.go.ug/api/dataElements"
+    },
+    {
+      "displayName": "Legend Sets",
+      "singular": "legendSet",
+      "plural": "legendSets",
+      "href": "https://eregisters.health.go.ug/api/legendSets"
+    },
+    {
+      "displayName": "Predictors",
+      "singular": "predictor",
+      "plural": "predictors",
+      "href": "https://eregisters.health.go.ug/api/predictors"
+    },
+    {
+      "displayName": "O Auth2 Authorizations",
+      "singular": "oAuth2Authorization",
+      "plural": "oAuth2Authorizations",
+      "href": "https://eregisters.health.go.ug/api/oAuth2Authorizations"
+    },
+    {
+      "displayName": "Maps",
+      "singular": "map",
+      "plural": "maps",
+      "href": "https://eregisters.health.go.ug/api/maps"
+    },
+    {
+      "displayName": "Validation Results",
+      "singular": "validationResult",
+      "plural": "validationResults",
+      "href": "https://eregisters.health.go.ug/api/validationResults"
+    },
+    {
+      "displayName": "Predictor Groups",
+      "singular": "predictorGroup",
+      "plural": "predictorGroups",
+      "href": "https://eregisters.health.go.ug/api/predictorGroups"
+    },
+    {
+      "displayName": "Sms Commands",
+      "singular": "smsCommand",
+      "plural": "smsCommands",
+      "href": "https://eregisters.health.go.ug/api/smsCommands"
+    },
+    {
+      "displayName": "Data Element Operands",
+      "singular": "dataElementOperand",
+      "plural": "dataElementOperands",
+      "href": "https://eregisters.health.go.ug/api/dataElementOperands"
+    },
+    {
+      "displayName": "Program Notification Templates",
+      "singular": "programNotificationTemplate",
+      "plural": "programNotificationTemplates",
+      "href": "https://eregisters.health.go.ug/api/programNotificationTemplates"
+    },
+    {
+      "displayName": "Indicator Groups",
+      "singular": "indicatorGroup",
+      "plural": "indicatorGroups",
+      "href": "https://eregisters.health.go.ug/api/indicatorGroups"
+    },
+    {
+      "displayName": "Constants",
+      "singular": "constant",
+      "plural": "constants",
+      "href": "https://eregisters.health.go.ug/api/constants"
+    },
+    {
+      "displayName": "Categories",
+      "singular": "category",
+      "plural": "categories",
+      "href": "https://eregisters.health.go.ug/api/categories"
+    },
+    {
+      "displayName": "Attributes",
+      "singular": "attribute",
+      "plural": "attributes",
+      "href": "https://eregisters.health.go.ug/api/attributes"
+    },
+    {
+      "displayName": "Data Sets",
+      "singular": "dataSet",
+      "plural": "dataSets",
+      "href": "https://eregisters.health.go.ug/api/dataSets"
+    },
+    {
+      "displayName": "Min Max Data Elements",
+      "singular": "minMaxDataElement",
+      "plural": "minMaxDataElements",
+      "href": "https://eregisters.health.go.ug/api/minMaxDataElements"
+    },
+    {
+      "displayName": "Sql Views",
+      "singular": "sqlView",
+      "plural": "sqlViews",
+      "href": "https://eregisters.health.go.ug/api/sqlViews"
+    },
+    {
+      "displayName": "Program Stage Sections",
+      "singular": "programStageSection",
+      "plural": "programStageSections",
+      "href": "https://eregisters.health.go.ug/api/programStageSections"
+    },
+    {
+      "displayName": "Validation Notification Templates",
+      "singular": "validationNotificationTemplate",
+      "plural": "validationNotificationTemplates",
+      "href": "https://eregisters.health.go.ug/api/validationNotificationTemplates"
+    },
+    {
+      "displayName": "Event Visualizations",
+      "singular": "eventVisualization",
+      "plural": "eventVisualizations",
+      "href": "https://eregisters.health.go.ug/api/eventVisualizations"
+    },
+    {
+      "displayName": "O Auth2 Clients",
+      "singular": "oAuth2Client",
+      "plural": "oAuth2Clients",
+      "href": "https://eregisters.health.go.ug/api/oAuth2Clients"
+    },
+    {
+      "displayName": "Icons",
+      "singular": "icon",
+      "plural": "icons",
+      "href": "https://eregisters.health.go.ug/api/icons"
+    },
+    {
+      "displayName": "O Auth2 Authorization Consents",
+      "singular": "oAuth2AuthorizationConsent",
+      "plural": "oAuth2AuthorizationConsents",
+      "href": "https://eregisters.health.go.ug/api/oAuth2AuthorizationConsents"
+    },
+    {
+      "displayName": "Category Option Groups",
+      "singular": "categoryOptionGroup",
+      "plural": "categoryOptionGroups",
+      "href": "https://eregisters.health.go.ug/api/categoryOptionGroups"
+    },
+    {
+      "displayName": "Data Set Notification Templates",
+      "singular": "dataSetNotificationTemplate",
+      "plural": "dataSetNotificationTemplates",
+      "href": "https://eregisters.health.go.ug/api/dataSetNotificationTemplates"
+    },
+    {
+      "displayName": "User Roles",
+      "singular": "userRole",
+      "plural": "userRoles",
+      "href": "https://eregisters.health.go.ug/api/userRoles"
+    },
+    {
+      "displayName": "Event Charts",
+      "singular": "eventChart",
+      "plural": "eventCharts",
+      "href": "https://eregisters.health.go.ug/api/eventCharts"
+    },
+    {
+      "displayName": "Indicator Types",
+      "singular": "indicatorType",
+      "plural": "indicatorTypes",
+      "href": "https://eregisters.health.go.ug/api/indicatorTypes"
+    },
+    {
+      "displayName": "User Groups",
+      "singular": "userGroup",
+      "plural": "userGroups",
+      "href": "https://eregisters.health.go.ug/api/userGroups"
+    },
+    {
+      "displayName": "Users",
+      "singular": "user",
+      "plural": "users",
+      "href": "https://eregisters.health.go.ug/api/users"
+    },
+    {
+      "displayName": "Program Stages",
+      "singular": "programStage",
+      "plural": "programStages",
+      "href": "https://eregisters.health.go.ug/api/programStages"
+    },
+    {
+      "displayName": "Program Rule Variables",
+      "singular": "programRuleVariable",
+      "plural": "programRuleVariables",
+      "href": "https://eregisters.health.go.ug/api/programRuleVariables"
+    },
+    {
+      "displayName": "Organisation Unit Group Sets",
+      "singular": "organisationUnitGroupSet",
+      "plural": "organisationUnitGroupSets",
+      "href": "https://eregisters.health.go.ug/api/organisationUnitGroupSets"
+    },
+    {
+      "displayName": "File Resources",
+      "singular": "fileResource",
+      "plural": "fileResources",
+      "href": "https://eregisters.health.go.ug/api/fileResources"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import { IPagination } from 'common/response-format';
 import { DayRange, whereDayRange } from 'common/utils/date-range';
 import { wherePatientMatches } from 'common/utils/query-list';
@@ -19,8 +19,7 @@ export class LabBoardService {
     private readonly items: Repository<LabOrderItem>,
   ) {}
 
-  async search(query: QueryLabItemsDto): Promise<IPagination<LabOrderItem>> {
-    const window = pageWindow(query);
+  search(query: QueryLabItemsDto): Promise<IPagination<LabOrderItem>> {
     const sortOrder = query.sortOrder ?? 'DESC';
     const qb = this.items
       .createQueryBuilder('item')
@@ -38,13 +37,10 @@ export class LabBoardService {
     }
     wherePatientMatches(qb, 'patient', query.search);
     whereDayRange(qb, 'item.createdAt', query);
-    const [rows, total] = await qb
-      .orderBy('item.createdAt', sortOrder)
-      .addOrderBy('item.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take)
-      .getManyAndCount();
-    return toPage(rows, total, window);
+    return paginate(
+      qb.orderBy('item.createdAt', sortOrder).addOrderBy('item.id', sortOrder),
+      query,
+    );
   }
 
   /** Column counts for the board header; every status is present, zero when empty. */

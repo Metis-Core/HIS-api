@@ -13,6 +13,7 @@ import { Department } from 'common/enums/department.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { PasswordService } from 'common/services/password.service';
+import { containsPattern } from 'common/utils/like-pattern';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -55,8 +56,8 @@ export class UsersService extends BaseCrudService<User> {
     const term = query.search?.trim();
     const where = term
       ? [
-          { ...base, username: ILike(`%${term}%`) },
-          { ...base, email: ILike(`%${term}%`) },
+          { ...base, username: ILike(containsPattern(term)) },
+          { ...base, email: ILike(containsPattern(term)) },
         ]
       : base;
 
@@ -96,7 +97,7 @@ export class UsersService extends BaseCrudService<User> {
       );
       user.passwordLastChangedAt = new Date();
       // An admin-set password is temporary; the owner must choose their own.
-      user.status = AccountStatus.PENDING_RESET;
+      if (actor.id !== user.id) user.status = AccountStatus.PENDING_RESET;
     }
     if (updateUserDto.email) {
       user.email = updateUserDto.email.toLowerCase();
@@ -176,10 +177,7 @@ export class UsersService extends BaseCrudService<User> {
     if (!user || !(await this.verifyPassword(user, changes.currentPassword))) {
       throw new BadRequestException('Current password is incorrect');
     }
-    const clash = await this.usersRepository.findOne({ where: { username } });
-    if (clash && clash.id !== userId) {
-      throw new ConflictException('Username already in use');
-    }
+    await this.assertUnique({ username }, 'Username already in use', userId);
     user.username = username;
     await this.usersRepository.save(user);
     return this.findOne(userId);

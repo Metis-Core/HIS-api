@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { IPagination } from 'common/response-format';
-import { pageWindow, toPage } from 'common/pagination';
+import { paginate } from 'common/pagination';
 import { Department } from 'common/enums/department.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { containsPattern } from 'common/utils/like-pattern';
@@ -107,6 +107,7 @@ export class ProcedureOrdersService extends BaseCrudService<ProcedureOrder> {
         saved.kind,
         saved.name,
         test.price,
+        test.minPrice,
         orderedById,
       ),
     );
@@ -128,10 +129,7 @@ export class ProcedureOrdersService extends BaseCrudService<ProcedureOrder> {
     return order;
   }
 
-  async search(
-    query: QueryProcedureOrdersDto,
-  ): Promise<IPagination<ProcedureOrder>> {
-    const window = pageWindow(query);
+  search(query: QueryProcedureOrdersDto): Promise<IPagination<ProcedureOrder>> {
     const sortOrder = query.sortOrder ?? 'DESC';
     const qb = this.orders
       .createQueryBuilder('o')
@@ -152,12 +150,10 @@ export class ProcedureOrdersService extends BaseCrudService<ProcedureOrder> {
         { term: containsPattern(query.search.trim()) },
       );
     }
-    qb.orderBy('o.createdAt', sortOrder)
-      .addOrderBy('o.id', sortOrder)
-      .skip(window.skip)
-      .take(window.take);
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(items, total, window);
+    return paginate(
+      qb.orderBy('o.createdAt', sortOrder).addOrderBy('o.id', sortOrder),
+      query,
+    );
   }
 
   async advance(

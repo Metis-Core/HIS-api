@@ -44,4 +44,14 @@ export class ClinicRecord extends BaseEntity {
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'recordedById' })
   recordedBy: User;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  amendedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  amendedById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'amendedById' })
+  amendedBy: User | null;
 }

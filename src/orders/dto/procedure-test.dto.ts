@@ -52,6 +52,11 @@ export class CreateProcedureTestDto {
 
   @IsOptional()
   @IsInt()
+  @Min(0)
+  minPrice?: number | null;
+
+  @IsOptional()
+  @IsInt()
   @Min(1)
   durationMinutes?: number;
 

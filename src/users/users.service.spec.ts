@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ILike } from 'typeorm';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
 import { PasswordService } from 'common/services/password.service';
@@ -19,6 +20,7 @@ describe('UsersService', () => {
   const repository = {
     find: jest.fn(),
     findOne: jest.fn(),
+    findAndCount: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     remove: jest.fn(),
@@ -49,6 +51,21 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('treats LIKE wildcards in the search as plain text', async () => {
+    repository.findAndCount.mockResolvedValue([[], 0]);
+
+    await service.search({ search: '50%_' });
+
+    expect(repository.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: [
+          { username: ILike('%50\\%\\_%') },
+          { email: ILike('%50\\%\\_%') },
+        ],
+      }),
+    );
   });
 
   describe('account changes', () => {
@@ -88,6 +105,54 @@ describe('UsersService', () => {
       expect(events.emit).not.toHaveBeenCalled();
     });
 
+    it('makes a password an admin sets for someone else temporary', async () => {
+      // Arrange
+      repository.findOne.mockResolvedValue(doctor());
+      repository.save.mockImplementation((user: unknown) => user);
+      passwords.hash.mockResolvedValue('hashed');
+
+      // Act
+      await service.updateAsActor(
+        'doc-1',
+        { password: 'Temporary-123' },
+        admin as never,
+      );
+
+      // Assert
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordHash: 'hashed',
+          status: AccountStatus.PENDING_RESET,
+        }),
+      );
+    });
+
+    it('keeps an admin active when they set their own password', async () => {
+      // Arrange
+      repository.findOne.mockResolvedValue({
+        id: admin.id,
+        role: UserRole.ADMIN,
+        status: AccountStatus.ACTIVE,
+      });
+      repository.save.mockImplementation((user: unknown) => user);
+      passwords.hash.mockResolvedValue('hashed');
+
+      // Act
+      await service.updateAsActor(
+        admin.id,
+        { password: 'My-own-pass-123' },
+        admin as never,
+      );
+
+      // Assert
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordHash: 'hashed',
+          status: AccountStatus.ACTIVE,
+        }),
+      );
+    });
+
     it('announces a deletion', async () => {
       repository.findOne.mockResolvedValue(doctor());
 
@@ -96,6 +161,30 @@ describe('UsersService', () => {
       expect(events.emit).toHaveBeenCalledWith(
         UserAccountChangedEvent.channel,
         new UserAccountChangedEvent('doc-1'),
+      );
+    });
+  });
+
+  describe('changeOwnPassword', () => {
+    it('ends the temporary password once the owner chooses their own', async () => {
+      // Arrange
+      queryBuilder.getOne.mockResolvedValue({
+        id: 'u1',
+        passwordHash: 'temporary-hash',
+        status: AccountStatus.PENDING_RESET,
+      });
+      passwords.verify.mockResolvedValue(true);
+      passwords.hash.mockResolvedValue('own-hash');
+
+      // Act
+      await service.changeOwnPassword('u1', 'Temporary-123', 'My-own-pass-123');
+
+      // Assert
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordHash: 'own-hash',
+          status: AccountStatus.ACTIVE,
+        }),
       );
     });
   });

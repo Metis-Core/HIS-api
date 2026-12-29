@@ -1,4 +1,5 @@
 export interface PrescribedLine {
+  prescriptionItemId: string;
   name: string;
   quantity: number;
   unitPrice: number;

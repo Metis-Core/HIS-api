@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { BaseFilterDTO } from '../dto/filter.dto';
 import { CatalogueFilterDTO } from '../dto/catalogue-filter.dto';
 import { BaseEntity } from '../entities/base.entity';
@@ -9,6 +9,7 @@ import { BaseCrudService } from '../services/crud.service';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  paginate,
   pageWindow,
   PaginationQueryDTO,
   toPage,
@@ -117,6 +118,32 @@ describe('pagination', () => {
       expect(chronological.sortOrder).toBe('DESC');
       expect(catalogue.sortOrder).toBe('ASC');
       expect(chronological.limit).toBe(DEFAULT_PAGE_SIZE);
+    });
+  });
+
+  describe('paginate', () => {
+    it('applies the clamped window to the query and wraps the page', async () => {
+      // Arrange
+      const qb = {
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([['a', 'b'], 7]),
+      };
+
+      // Act
+      const page = await paginate(
+        qb as unknown as SelectQueryBuilder<{ id: string }>,
+        { page: 2, limit: 2 },
+      );
+
+      // Assert
+      expect(qb.skip).toHaveBeenCalledWith(2);
+      expect(qb.take).toHaveBeenCalledWith(2);
+      expect(page).toEqual({
+        items: ['a', 'b'],
+        total: 7,
+        meta: { total: 7, page: 2, limit: 2, hasNextPage: true },
+      });
     });
   });
 

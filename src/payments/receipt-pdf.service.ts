@@ -3,6 +3,7 @@ import PDFDocument from 'pdfkit';
 import { FACILITY_NAME } from 'src/documents/templates/shared';
 import { InvoiceDetails } from './invoices.service';
 import { Payment } from './entities/payment.entity';
+import { VisitCharge } from './entities/visit-charge.entity';
 import { PaymentStatus } from './enums/payment.enum';
 import { ChargeStatus } from './enums/charge.enum';
 
@@ -126,6 +127,7 @@ function row(
     .font(bold ? 'Helvetica-Bold' : 'Helvetica')
     .fontSize(10);
   doc.text(left, MARGIN, y, { width: width * 0.55 });
+  const bottom = doc.y;
   doc.text(middle, MARGIN + width * 0.55, y, {
     width: width * 0.2,
     align: 'right',
@@ -134,7 +136,41 @@ function row(
     width: width * 0.25,
     align: 'right',
   });
+  doc.y = Math.max(bottom, doc.y);
   doc.moveDown(0.3);
+}
+
+function note(doc: PDFKit.PDFDocument, text: string): void {
+  const width = doc.page.width - MARGIN * 2;
+  doc
+    .fillColor(MUTED)
+    .font('Helvetica')
+    .fontSize(8)
+    .text(text, MARGIN + 10, doc.y - 2, { width: width * 0.55 - 10 });
+  doc.moveDown(0.3);
+}
+
+export function priceChangeNote(
+  charge: Pick<
+    VisitCharge,
+    | 'unitPrice'
+    | 'listUnitPrice'
+    | 'priceAdjustmentReason'
+    | 'priceAdjustedAt'
+    | 'priceAdjustedBy'
+  >,
+): string | null {
+  if (charge.unitPrice === charge.listUnitPrice) return null;
+  const change =
+    charge.unitPrice < charge.listUnitPrice ? 'Discounted' : 'Raised';
+  const parts = [
+    `${change} from ${charge.listUnitPrice.toLocaleString('en-US')}`,
+    charge.priceAdjustedBy && `by ${charge.priceAdjustedBy.username}`,
+    charge.priceAdjustedAt &&
+      `on ${stamp(charge.priceAdjustedAt).slice(0, 11)}`,
+  ].filter(Boolean);
+  const reason = charge.priceAdjustmentReason?.trim();
+  return reason ? `${parts.join(' ')}: ${reason}` : parts.join(' ');
 }
 
 function lines(doc: PDFKit.PDFDocument, details: InvoiceDetails): void {
@@ -149,6 +185,8 @@ function lines(doc: PDFKit.PDFDocument, details: InvoiceDetails): void {
         `${item.quantity} x ${item.unitPrice.toLocaleString('en-US')}`,
         waived ? '—' : item.amount.toLocaleString('en-US'),
       );
+      const change = waived ? null : priceChangeNote(item);
+      if (change) note(doc, change);
     });
     row(doc, 'Subtotal', '', group.subtotal.toLocaleString('en-US'), true);
   });
