@@ -7,9 +7,9 @@ import { PasswordChangeRequiredException } from './password-change-required.exce
 
 class Routes {
   @AllowPendingReset()
-  changePassword(): void {}
+  changePassword(this: void): void {}
 
-  listPatients(): void {}
+  listPatients(this: void): void {}
 }
 
 const contextFor = (

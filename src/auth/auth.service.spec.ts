@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Repository } from 'typeorm';
+import { AccountStatus } from 'common/enums/userStatus.enum';
 import { PasswordService } from 'common/services/password.service';
 import { UsersService } from 'src/users/users.service';
 import { AuthService } from './auth.service';
@@ -73,4 +74,41 @@ describe('AuthService.completeOnboarding', () => {
     expect(usersService.update).not.toHaveBeenCalled();
     expect(user.onboardedAt).toEqual(first);
   });
+});
+
+describe('AuthService.me', () => {
+  const usersService = { findOne: jest.fn() };
+  const service = new AuthService(
+    usersService as unknown as UsersService,
+    {} as JwtService,
+    {} as ConfigService,
+    {} as PasswordService,
+    {} as Repository<AuthToken>,
+  );
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    [AccountStatus.PENDING_RESET, true],
+    [AccountStatus.ACTIVE, false],
+  ])(
+    'says whether a %s account must choose a new password',
+    async (status, mustResetPassword) => {
+      // Arrange
+      usersService.findOne.mockResolvedValue({
+        id: 'u1',
+        status,
+        passwordHash: 'secret',
+      });
+
+      // Act
+      const sent = JSON.parse(JSON.stringify(await service.me('u1'))) as {
+        mustResetPassword: boolean;
+      };
+
+      // Assert
+      expect(sent.mustResetPassword).toBe(mustResetPassword);
+      expect(sent).not.toHaveProperty('passwordHash');
+    },
+  );
 });

@@ -81,6 +81,24 @@ describe('user access policy', () => {
     expect(act).toThrow(ForbiddenException);
   });
 
+  it('lets an admin save their own account when role and status stay the same', () => {
+    // Arrange
+    const target = {
+      id: admin.id,
+      role: UserRole.ADMIN,
+      status: AccountStatus.ACTIVE,
+    };
+    // Act
+    const act = () =>
+      assertCanManage(admin, target, {
+        email: 'new@hospital.test',
+        role: UserRole.ADMIN,
+        status: AccountStatus.ACTIVE,
+      });
+    // Assert
+    expect(act).not.toThrow();
+  });
+
   it('lets a super admin manage another super admin', () => {
     // Arrange
     const target = { id: 'super-2', role: UserRole.SUPER_ADMIN };
