@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Department } from 'common/enums/department.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { QueueEntry } from './entities/queue-entry.entity';
@@ -60,21 +60,20 @@ export class QueueEntriesService {
       .where('entry.department = :department', { department })
       .andWhere('entry.status IN (:...statuses)', { statuses });
     if (doctorId) {
-      query.andWhere(
-        new Brackets((mine) =>
-          mine
-            .where('visit.assignedDoctorId = :doctorId', { doctorId })
-            .orWhere(
-              `visit.assignedDoctorId IS NULL AND NOT EXISTS (
-              SELECT 1 FROM "queue_entries" earlier
-              WHERE earlier."visitId" = entry."visitId"
-                AND earlier."deletedAt" IS NULL
-                AND earlier."sequenceNumber" < entry."sequenceNumber"
-                AND earlier."status" IN (:...open))`,
-              { open: OPEN_STATUSES },
-            ),
-        ),
-      );
+      query
+        .andWhere(
+          '(visit.assignedDoctorId = :doctorId OR visit.assignedDoctorId IS NULL)',
+          { doctorId },
+        )
+        .andWhere(
+          `NOT EXISTS (
+          SELECT 1 FROM "queue_entries" earlier
+          WHERE earlier."visitId" = entry."visitId"
+            AND earlier."deletedAt" IS NULL
+            AND earlier."sequenceNumber" < entry."sequenceNumber"
+            AND earlier."status" IN (:...open))`,
+          { open: OPEN_STATUSES },
+        );
     }
     return query
       .orderBy('entry.priority', 'DESC')

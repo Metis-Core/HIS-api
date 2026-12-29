@@ -7,7 +7,7 @@ import { paginate } from 'common/pagination';
 import { businessDateOf } from 'common/utils/business-date';
 import { whereDayRange } from 'common/utils/date-range';
 import { dailyNumberPrefix, nextDailyNumber } from 'common/utils/daily-number';
-import { containsPattern } from 'common/utils/like-pattern';
+import { wherePatientMatches } from 'common/utils/query-list';
 import { retryOnUniqueViolation } from 'common/utils/unique-retry';
 import { Visit } from 'src/queue/entities/visit.entity';
 import { ChargeGroup, groupCharges } from './charge-groups';
@@ -96,12 +96,12 @@ export class InvoicesService extends BaseCrudService<Invoice> {
         statuses: query.status,
       });
     }
-    if (query.search?.trim()) {
-      qb.andWhere(
-        `(invoice.number ILIKE :term OR patient.mrn ILIKE :term OR patient.firstName ILIKE :term OR patient.lastName ILIKE :term)`,
-        { term: containsPattern(query.search.trim()) },
-      );
-    }
+    wherePatientMatches(qb, 'patient', query.search, [
+      'invoice.number',
+      'mrn',
+      'firstName',
+      'lastName',
+    ]);
     whereDayRange(qb, 'invoice.createdAt', query);
     return paginate(
       qb

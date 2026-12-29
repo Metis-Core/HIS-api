@@ -1,4 +1,4 @@
-import { Exclude, Expose, plainToInstance } from 'class-transformer';
+import { Exclude, Expose, plainToInstance, Transform } from 'class-transformer';
 import { Department } from 'common/enums/department.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
@@ -23,6 +23,13 @@ export class UserResponseDto {
 
   @Expose()
   status: AccountStatus;
+
+  @Expose()
+  @Transform(
+    ({ obj }: { obj: Pick<User, 'status'> }) =>
+      obj.status === AccountStatus.PENDING_RESET,
+  )
+  mustResetPassword: boolean;
 
   @Expose()
   passwordLastChangedAt: Date | null;

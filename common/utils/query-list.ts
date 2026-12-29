@@ -28,12 +28,15 @@ export function wherePatientMatches<T extends ObjectLiteral>(
   fields: readonly string[] = ['firstName', 'lastName', 'mrn', 'phone'],
 ): void {
   const words = search?.trim().split(/\s+/).filter(Boolean) ?? [];
+  const columns = fields.map((field) =>
+    field.includes('.') ? field : `${patientAlias}.${field}`,
+  );
   words.forEach((word, index) => {
     const param = `patientTerm${index}`;
     qb.andWhere(
       new Brackets((sub) => {
-        fields.forEach((field) =>
-          sub.orWhere(`${patientAlias}.${field} ILIKE :${param}`, {
+        columns.forEach((column) =>
+          sub.orWhere(`${column} ILIKE :${param}`, {
             [param]: containsPattern(word),
           }),
         );

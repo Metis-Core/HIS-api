@@ -1,11 +1,17 @@
 import { ForbiddenException } from '@nestjs/common';
 import { RoleGroups } from 'common/access/role-groups';
 import { UserRole } from 'common/enums/userRoles.enum';
+import { AccountStatus } from 'common/enums/userStatus.enum';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
 import type { UpdateUserDto } from './dto/update-user.dto';
 
 type Actor = Pick<AuthenticatedUser, 'id' | 'role'>;
-type Target = { id: string; role: UserRole };
+type Target = { id: string; role: UserRole; status?: AccountStatus };
+
+export const SIGN_IN_STATUSES: readonly AccountStatus[] = [
+  AccountStatus.ACTIVE,
+  AccountStatus.PENDING_RESET,
+];
 
 export const isAdmin = (actor: Actor): boolean =>
   RoleGroups.ADMINS.roles.includes(actor.role);
@@ -32,10 +38,11 @@ export function assertCanManage(
       'Only a super admin can manage super admin accounts',
     );
   }
-  const selfEscalation =
+  const changesOwnRoleOrStatus =
     actor.id === target.id &&
-    (dto.role !== undefined || dto.status !== undefined);
-  if (selfEscalation) {
+    ((dto.role !== undefined && dto.role !== target.role) ||
+      (dto.status !== undefined && dto.status !== target.status));
+  if (changesOwnRoleOrStatus) {
     throw new ForbiddenException('You cannot change your own role or status');
   }
 }

@@ -6,6 +6,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from 'core/database/database.module';
 import { SecurityModule } from 'core/security/security.module';
+import { PasswordChangeGuard } from 'core/security/password-change.guard';
 import { JwtAuthGuard } from 'core/guards/jwt-auth.guard';
 import { RolesGuard } from 'core/guards/roles.guard';
 import { AppController } from './app.controller';
@@ -73,6 +74,7 @@ import { DocumentsModule } from './documents/documents.module';
     AppService,
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PasswordChangeGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
   ],

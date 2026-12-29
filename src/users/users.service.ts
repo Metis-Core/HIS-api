@@ -97,7 +97,7 @@ export class UsersService extends BaseCrudService<User> {
       );
       user.passwordLastChangedAt = new Date();
       // An admin-set password is temporary; the owner must choose their own.
-      user.status = AccountStatus.PENDING_RESET;
+      if (actor.id !== user.id) user.status = AccountStatus.PENDING_RESET;
     }
     if (updateUserDto.email) {
       user.email = updateUserDto.email.toLowerCase();

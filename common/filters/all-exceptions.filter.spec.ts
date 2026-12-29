@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { PasswordChangeRequiredException } from 'core/security/password-change-required.exception';
 import { resolveException } from './all-exceptions.filter';
 
 const queryError = (code: string) =>
@@ -27,6 +28,21 @@ describe('resolveException', () => {
     expect(result).toEqual({
       status: HttpStatus.NOT_FOUND,
       body: { code: 'NOT_FOUND', message: 'Patient not found' },
+    });
+  });
+
+  it('keeps an error code chosen by the exception', () => {
+    // Arrange
+    const exception = new PasswordChangeRequiredException();
+    // Act
+    const result = resolveException(exception);
+    // Assert
+    expect(result).toEqual({
+      status: HttpStatus.FORBIDDEN,
+      body: {
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        message: 'Choose a new password to continue.',
+      },
     });
   });
 
