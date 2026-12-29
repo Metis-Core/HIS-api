@@ -1,5 +1,6 @@
 import { Admission } from 'src/admissions/entities/admission.entity';
 import { ClinicRecord } from 'src/clinic/entities/clinic-record.entity';
+import { ClinicRecordRevision } from 'src/clinic/entities/clinic-record-revision.entity';
 import { Message } from 'src/messages/entities/message.entity';
 import { AuditLog } from 'src/auditLogs/entities/audit-log.entity';
 import { AuthToken } from 'src/auth/entities/auth-token.entity';
@@ -53,6 +54,7 @@ export const entities = [
   DiagnosisCode,
   Admission,
   ClinicRecord,
+  ClinicRecordRevision,
   Message,
   OneTimePassword,
   Service,

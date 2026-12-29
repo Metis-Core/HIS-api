@@ -5,6 +5,7 @@ import { RequestContext } from 'core/request-context/request-context';
 import { BaseCrudService } from 'common/services/crud.service';
 import { priceFloor } from 'common/utils/minimum-price';
 import { ServicesService } from 'src/services/services.service';
+import type { DispensedLine } from 'src/pharmacy/events/dispensed-line';
 import { InvoicesService } from './invoices.service';
 import { AdjustChargePriceDto } from './dto/adjust-charge-price.dto';
 import { CreateVisitChargeDto } from './dto/create-visit-charge.dto';
@@ -122,7 +123,12 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
   async addPrescriptionCharges(
     visitId: string,
     prescriptionId: string,
-    lines: readonly { name: string; quantity: number; unitPrice: number }[],
+    lines: readonly {
+      prescriptionItemId: string;
+      name: string;
+      quantity: number;
+      unitPrice: number;
+    }[],
     addedById: string,
   ): Promise<VisitCharge[]> {
     const priced = lines.filter((line) => line.unitPrice > 0);
@@ -133,6 +139,7 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
           visitId,
           source: ChargeSource.PHARMACY,
           referenceId: prescriptionId,
+          referenceItemId: line.prescriptionItemId,
           description: line.name,
           unitPrice: line.unitPrice,
           listUnitPrice: line.unitPrice,
@@ -145,6 +152,70 @@ export class PaymentsService extends BaseCrudService<VisitCharge> {
     );
     await this.invoices.syncForVisit(visitId);
     return saved;
+  }
+
+  async reducePrescriptionChargesToDispensed(
+    prescriptionId: string,
+    lines: readonly DispensedLine[],
+  ): Promise<void> {
+    const pending = await this.charges.find({
+      where: {
+        referenceId: prescriptionId,
+        source: ChargeSource.PHARMACY,
+        status: ChargeStatus.PENDING,
+      },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    if (pending.length === 0) return;
+    const { visitId } = pending[0];
+    const dispensed = this.dispensedPerCharge(pending, lines);
+    const { total, paid } = await this.invoices.forVisit(visitId);
+    let reducible = Math.max(total - paid, 0);
+    const reduced: VisitCharge[] = [];
+    const emptied: VisitCharge[] = [];
+    for (const charge of pending) {
+      const given = dispensed.get(charge.id);
+      if (given === undefined || given >= charge.quantity) continue;
+      const removable =
+        charge.unitPrice > 0
+          ? Math.floor(reducible / charge.unitPrice)
+          : charge.quantity;
+      const quantity = Math.max(given, charge.quantity - removable);
+      if (quantity === charge.quantity) continue;
+      reducible -= charge.unitPrice * (charge.quantity - quantity);
+      charge.quantity = quantity;
+      charge.amount = charge.unitPrice * quantity;
+      (quantity === 0 ? emptied : reduced).push(charge);
+    }
+    if (reduced.length === 0 && emptied.length === 0) return;
+    if (reduced.length > 0) await this.charges.save(reduced);
+    if (emptied.length > 0) await this.charges.remove(emptied);
+    await this.invoices.syncForVisit(visitId);
+  }
+
+  private dispensedPerCharge(
+    charges: readonly VisitCharge[],
+    lines: readonly DispensedLine[],
+  ): Map<string, number> {
+    const byItem = new Map(
+      lines.map((line) => [line.prescriptionItemId, line.dispensedQuantity]),
+    );
+    const unlinked = [...lines];
+    const dispensed = new Map<string, number>();
+    for (const charge of charges) {
+      if (charge.referenceItemId) {
+        const given = byItem.get(charge.referenceItemId);
+        if (given !== undefined) dispensed.set(charge.id, given);
+        continue;
+      }
+      const match = unlinked.findIndex(
+        (line) => line.name === charge.description,
+      );
+      if (match === -1) continue;
+      dispensed.set(charge.id, unlinked[match].dispensedQuantity);
+      unlinked.splice(match, 1);
+    }
+    return dispensed;
   }
 
   async addLabCharges(

@@ -15,10 +15,12 @@ import {
 } from './invoices.controller';
 import { InvoicesService } from './invoices.service';
 import { BillingListener } from './listeners/billing.listener';
+import { ClinicRecordBillingListener } from './listeners/clinic-record-billing.listener';
 import { PaymentLedgerService } from './payment-ledger.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { ReceiptPdfService } from './receipt-pdf.service';
+import { ServiceFeeCorrectionsService } from './service-fee-corrections.service';
 
 @Module({
   imports: [
@@ -45,6 +47,8 @@ import { ReceiptPdfService } from './receipt-pdf.service';
     DayClosingService,
     ReceiptPdfService,
     BillingListener,
+    ServiceFeeCorrectionsService,
+    ClinicRecordBillingListener,
   ],
   exports: [PaymentsService, InvoicesService],
 })

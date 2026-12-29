@@ -4,6 +4,9 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -13,6 +16,7 @@ import { Roles } from 'common/decorators/roles.decorator';
 import type { AuthenticatedUser } from 'common/interfaces/authenticated-user.interface';
 import { formatResponse } from 'common/response-format';
 import { ClinicRecordsService } from './clinic-records.service';
+import { AmendClinicRecordDto } from './dto/amend-clinic-record.dto';
 import { CreateClinicRecordDto } from './dto/create-clinic-record.dto';
 import { QueryClinicRecordsDto } from './dto/query-clinic-records.dto';
 import { CLINIC_TEMPLATES } from './templates';
@@ -47,5 +51,20 @@ export class ClinicController {
   @Roles(RoleGroups.CLINICAL_STAFF)
   async list(@Query() query: QueryClinicRecordsDto) {
     return formatResponse(await this.records.list(query));
+  }
+
+  @Get('records/:id')
+  @Roles(RoleGroups.CLINICAL_STAFF)
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return formatResponse(await this.records.findOne(id));
+  }
+
+  @Patch('records/:id')
+  @Roles(RoleGroups.CLINICAL_STAFF)
+  async amend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AmendClinicRecordDto,
+  ) {
+    return formatResponse(await this.records.amend(id, dto));
   }
 }

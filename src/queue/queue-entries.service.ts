@@ -20,6 +20,7 @@ import {
   QueueEntryStartedEvent,
 } from './events/queue.events';
 import { intentDepartmentMap } from './intent-department.map';
+import { consultationStageIntent } from './journey/consultation-stage';
 import { canActOnStage } from './journey/department-access.policy';
 import { PlannedStage, planDoctorRouting } from './journey/routing-plan';
 import { assertTransition } from './queue-state-machine';
@@ -139,11 +140,29 @@ export class QueueEntriesService {
 
   async start(id: string, actor: StageActor): Promise<QueueEntry> {
     const entry = await this.findOneForActor(id, actor);
-    const userId = actor.id;
+    return this.beginService(entry, actor.id);
+  }
+
+  async startConsultationStage(
+    visitId: string,
+    department: Department,
+    doctorId: string,
+  ): Promise<QueueEntry | null> {
+    const intent = consultationStageIntent(department);
+    if (!intent) return null;
+    const stage = await this.ensureIntent(visitId, intent);
+    if (!stage || stage.status === QueueEntryStatus.IN_SERVICE) return stage;
+    return this.beginService(await this.findOneOrFail(stage.id), doctorId);
+  }
+
+  private async beginService(
+    entry: QueueEntry,
+    servedById: string,
+  ): Promise<QueueEntry> {
     assertTransition(entry.status, QueueEntryStatus.IN_SERVICE);
     entry.status = QueueEntryStatus.IN_SERVICE;
     entry.startedAt = new Date();
-    entry.servedById = userId;
+    entry.servedById = servedById;
     await this.entries.save(entry);
     this.emit(QueueEntryStartedEvent, entry);
     return entry;

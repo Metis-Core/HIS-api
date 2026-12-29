@@ -117,6 +117,11 @@ export const RoleGroups = {
     ],
   ),
 
+  DISPENSERS: define(
+    'Pharmacists and administrators who dispense medicines and close what will not be given.',
+    [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PHARMACIST],
+  ),
+
   FINANCE_MANAGERS: define(
     'Staff who may void payments, close out the day and review the ledger.',
     [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ACCOUNTANT],

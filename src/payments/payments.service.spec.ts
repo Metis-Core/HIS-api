@@ -208,4 +208,135 @@ describe('PaymentsService', () => {
       await expect(reprice(7000)).rejects.toThrow('already paid');
     });
   });
+
+  describe('prescription charges', () => {
+    const remove = jest.fn();
+    const forVisit = jest.fn();
+    const amoxicillin = { prescriptionItemId: 'pi1', name: 'Amoxicillin' };
+    const charge = (overrides: Partial<VisitCharge> = {}) => ({
+      id: 'c1',
+      visitId: 'v1',
+      source: ChargeSource.PHARMACY,
+      referenceId: 'rx1',
+      referenceItemId: 'pi1',
+      description: 'Amoxicillin',
+      status: ChargeStatus.PENDING,
+      quantity: 15,
+      unitPrice: 300,
+      amount: 4500,
+      ...overrides,
+    });
+    const stored = (rows: ReturnType<typeof charge>[]) =>
+      repository.find.mockImplementation(
+        ({ where }: { where: Record<string, unknown> }) =>
+          Promise.resolve(
+            rows.filter((row) =>
+              Object.entries(where).every(
+                ([key, value]) => row[key as keyof typeof row] === value,
+              ),
+            ),
+          ),
+      );
+
+    beforeEach(() => {
+      Object.assign(repository, { remove });
+      Object.assign(invoices, { forVisit });
+      forVisit.mockResolvedValue({ total: 50000, paid: 0 });
+    });
+
+    it('links each priced medicine to its prescription item', async () => {
+      const rows = await service.addPrescriptionCharges(
+        'v1',
+        'rx1',
+        [
+          { ...amoxicillin, quantity: 15, unitPrice: 300 },
+          { prescriptionItemId: 'pi2', name: 'ORS', quantity: 2, unitPrice: 0 },
+        ],
+        'd1',
+      );
+
+      expect(rows).toEqual([
+        expect.objectContaining({
+          referenceId: 'rx1',
+          referenceItemId: 'pi1',
+          quantity: 15,
+          amount: 4500,
+        }),
+      ]);
+    });
+
+    it('drops each unpaid charge to what was given at its adjusted price and removes what was never given', async () => {
+      stored([
+        charge({ unitPrice: 250, amount: 3750 }),
+        charge({
+          id: 'c2',
+          referenceItemId: 'pi2',
+          description: 'Paracetamol',
+          quantity: 20,
+          unitPrice: 100,
+          amount: 2000,
+        }),
+      ]);
+
+      await service.reducePrescriptionChargesToDispensed('rx1', [
+        { ...amoxicillin, dispensedQuantity: 10 },
+        { prescriptionItemId: 'pi2', name: 'Paracetamol', dispensedQuantity: 0 },
+      ]);
+
+      expect(repository.save).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: 'c1',
+          quantity: 10,
+          unitPrice: 250,
+          amount: 2500,
+        }),
+      ]);
+      expect(remove).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'c2' }),
+      ]);
+      expect(invoices.syncForVisit).toHaveBeenCalledWith('v1');
+    });
+
+    it('matches a charge billed before item links by its medicine name', async () => {
+      stored([charge({ referenceItemId: null })]);
+
+      await service.reducePrescriptionChargesToDispensed('rx1', [
+        { prescriptionItemId: 'pi9', name: 'Ceftriaxone', dispensedQuantity: 0 },
+        { ...amoxicillin, dispensedQuantity: 5 },
+      ]);
+
+      expect(repository.save).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'c1', quantity: 5, amount: 1500 }),
+      ]);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('leaves a paid charge as it is', async () => {
+      const paid = charge({ status: ChargeStatus.PAID });
+      stored([paid]);
+
+      await service.reducePrescriptionChargesToDispensed('rx1', [
+        { ...amoxicillin, dispensedQuantity: 0 },
+      ]);
+
+      expect(paid).toMatchObject({ quantity: 15, amount: 4500 });
+      expect(repository.save).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(invoices.syncForVisit).not.toHaveBeenCalled();
+    });
+
+    it('never takes the bill below what has already been paid', async () => {
+      stored([charge()]);
+      forVisit.mockResolvedValue({ total: 9500, paid: 8000 });
+
+      await service.reducePrescriptionChargesToDispensed('rx1', [
+        { ...amoxicillin, dispensedQuantity: 0 },
+      ]);
+
+      expect(repository.save).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'c1', quantity: 10, amount: 3000 }),
+      ]);
+      expect(remove).not.toHaveBeenCalled();
+    });
+  });
 });

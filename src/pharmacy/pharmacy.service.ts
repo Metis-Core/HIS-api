@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { BaseCrudService } from 'common/services/crud.service';
 import { IPagination } from 'common/response-format';
 import { Department } from 'common/enums/department.enum';
+import { commitThenEmit } from 'common/events/after-commit';
+import { RequestContext } from 'core/request-context/request-context';
 import { Consultation } from 'src/consultation/entities/consultation.entity';
 import { InventoryStockService } from 'src/inventory/inventory-stock.service';
 import { InventoryItem } from 'src/inventory/entities/inventory-item.entity';
@@ -19,6 +21,7 @@ import { PatientsService } from 'src/patients/patients.service';
 import { QueueEntriesService } from 'src/queue/queue-entries.service';
 import { VisitIntenentsEnum } from 'src/queue/enums/visit-type.enum';
 import { UsersService } from 'src/users/users.service';
+import { CloseRemainingDto } from './dto/close-remaining.dto';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
 import { DispensePrescriptionDto } from './dto/dispense-prescription.dto';
 import { QueryPrescriptionsDto } from './dto/query-prescriptions.dto';
@@ -28,11 +31,30 @@ import { PrescriptionItem } from './entities/prescription-item.entity';
 import { Prescription } from './entities/prescription.entity';
 import { PrescriptionItemStatus } from './enums/prescription-item-status.enum';
 import { PrescriptionStatus } from './enums/prescription-status.enum';
+import type { DispensedLine } from './events/dispensed-line';
 import { PrescriptionDispensedEvent } from './events/prescription-dispensed.event';
 import { PrescriptionCancelledEvent } from './events/prescription-cancelled.event';
 import { PrescriptionCreatedEvent } from './events/prescription-created.event';
+import { PrescriptionRemainderClosedEvent } from './events/prescription-remainder-closed.event';
 import { PaginationQueryDTO, paginate } from 'common/pagination';
 import { wherePatientMatches } from 'common/utils/query-list';
+
+const STILL_DUE = [
+  PrescriptionItemStatus.PENDING,
+  PrescriptionItemStatus.PARTIAL,
+];
+
+const OPEN_PRESCRIPTION = [
+  PrescriptionStatus.PENDING,
+  PrescriptionStatus.PARTIALLY_DISPENSED,
+];
+
+const dispensedLines = (items: readonly PrescriptionItem[]): DispensedLine[] =>
+  items.map((line) => ({
+    prescriptionItemId: line.id,
+    name: line.item.name,
+    dispensedQuantity: line.dispensedQuantity,
+  }));
 
 @Injectable()
 export class PharmacyService extends BaseCrudService<Prescription> {
@@ -134,6 +156,7 @@ export class PharmacyService extends BaseCrudService<Prescription> {
         created.items.length,
         visitId,
         created.items.map((line) => ({
+          prescriptionItemId: line.id,
           name: line.item.name,
           quantity: line.quantity,
           unitPrice: line.item.unitPrice,
@@ -226,30 +249,106 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       await manager.save(prescription);
       await manager.update(
         PrescriptionItem,
-        {
-          prescriptionId: id,
-          status: In([
-            PrescriptionItemStatus.PENDING,
-            PrescriptionItemStatus.PARTIAL,
-          ]),
-        },
+        { prescriptionId: id, status: In(STILL_DUE) },
         { status: PrescriptionItemStatus.CANCELLED },
       );
     });
     this.eventEmitter.emit(
       PrescriptionCancelledEvent.channel,
-      new PrescriptionCancelledEvent(id),
+      new PrescriptionCancelledEvent(id, dispensedLines(prescription.items)),
     );
     return this.findOne(id);
   }
 
-  private async visitOf(consultationId: string | null): Promise<string | null> {
+  async closeRemaining(
+    id: string,
+    dto: CloseRemainingDto,
+  ): Promise<Prescription> {
+    const prescription = await this.findOne(id);
+    if (prescription.status === PrescriptionStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Cancelled prescriptions have nothing left to close',
+      );
+    }
+    if (prescription.status === PrescriptionStatus.DISPENSED) {
+      throw new BadRequestException(
+        'Fully dispensed prescriptions have nothing left to close',
+      );
+    }
+    if (!prescription.items.some((line) => STILL_DUE.includes(line.status))) {
+      throw new BadRequestException('Nothing is still due on this prescription');
+    }
+
+    const closedById = RequestContext.getCurrentUserId() ?? null;
+    await commitThenEmit(
+      this.dataSource,
+      this.eventEmitter,
+      async (manager, after) => {
+        await manager.update(
+          PrescriptionItem,
+          { prescriptionId: id, status: In(STILL_DUE) },
+          {
+            status: PrescriptionItemStatus.NOT_GIVEN,
+            closedReason: dto.reason,
+            closedAt: new Date(),
+            closedById,
+          },
+        );
+        const items = await manager.find(PrescriptionItem, {
+          where: { prescriptionId: id },
+          relations: { item: true },
+        });
+        const status = items.some((line) => line.dispensedQuantity > 0)
+          ? PrescriptionStatus.DISPENSED
+          : PrescriptionStatus.CANCELLED;
+        await manager.update(Prescription, { id }, { status });
+        await this.completePharmacyStageIfDone(manager, prescription);
+        after.emit(
+          PrescriptionRemainderClosedEvent.channel,
+          new PrescriptionRemainderClosedEvent(
+            id,
+            prescription.patientId,
+            closedById,
+            dto.reason,
+            dispensedLines(items),
+          ),
+        );
+      },
+    );
+    return this.findOne(id);
+  }
+
+  private async visitOf(
+    consultationId: string | null,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<string | null> {
     if (!consultationId) return null;
-    const consultation = await this.dataSource.manager.findOne(Consultation, {
+    const consultation = await manager.findOne(Consultation, {
       where: { id: consultationId },
       select: { id: true, visitId: true },
     });
     return consultation?.visitId ?? null;
+  }
+
+  private async completePharmacyStageIfDone(
+    manager: EntityManager,
+    prescription: Prescription,
+  ): Promise<void> {
+    const visitId = await this.visitOf(prescription.consultationId, manager);
+    if (!visitId) return;
+    const open = await manager.count(Prescription, {
+      where: {
+        id: Not(prescription.id),
+        status: In(OPEN_PRESCRIPTION),
+        consultation: { visitId },
+      },
+    });
+    if (open === 0) {
+      await this.queueEntries.completeCurrentFor(
+        visitId,
+        Department.MAIN_PHARMACY,
+      );
+    }
   }
 
   async dispense(
@@ -278,7 +377,7 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       const remaining = pi.quantity - pi.dispensedQuantity;
       if (row.quantity > remaining) {
         throw new BadRequestException(
-          `Requested quantity exceeds remaining for item ${pi.id}`,
+          `Only ${remaining} of ${pi.item.name} is still due`,
         );
       }
     }
@@ -349,31 +448,8 @@ export class PharmacyService extends BaseCrudService<Prescription> {
         relations: { items: true, store: true, dispensedBy: true },
       });
 
-      if (allDispensed && prescription.consultationId) {
-        const consultation = await manager.query(
-          'SELECT "visitId" FROM consultations WHERE id = $1 LIMIT 1',
-          [prescription.consultationId],
-        );
-        const visitId: string | undefined = consultation?.[0]?.visitId;
-        if (visitId) {
-          const [{ open }] = await manager.query(
-            `SELECT COUNT(*)::int AS open FROM prescriptions p
-             JOIN consultations c ON c.id = p."consultationId"
-             WHERE c."visitId" = $1 AND p.id <> $2 AND p.status IN ($3, $4)`,
-            [
-              visitId,
-              prescriptionId,
-              PrescriptionStatus.PENDING,
-              PrescriptionStatus.PARTIALLY_DISPENSED,
-            ],
-          );
-          if (open === 0) {
-            await this.queueEntries.completeCurrentFor(
-              visitId,
-              Department.MAIN_PHARMACY,
-            );
-          }
-        }
+      if (allDispensed) {
+        await this.completePharmacyStageIfDone(manager, prescription);
       }
 
       this.eventEmitter.emit(

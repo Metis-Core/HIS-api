@@ -21,6 +21,9 @@ export class VisitCharge extends BaseEntity {
   @Column({ type: 'uuid', nullable: true })
   referenceId: string | null;
 
+  @Column({ type: 'uuid', nullable: true })
+  referenceItemId: string | null;
+
   @Column({ type: 'varchar', length: 200 })
   description: string;
 
