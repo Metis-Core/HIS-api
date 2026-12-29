@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Department } from 'common/enums/department.enum';
 import { QueueEntry } from './entities/queue-entry.entity';
+import { QueueEntryStatus } from './enums/queue-entry-status.enum';
 import { Visit } from './entities/visit.entity';
 import { QueueEntriesService } from './queue-entries.service';
 
@@ -62,5 +63,73 @@ describe('QueueEntriesService.findByDepartment', () => {
 
     // Assert
     expect(conditions()).toEqual(['entry.status IN (:...statuses)']);
+  });
+});
+
+describe('QueueEntriesService.returnToWaitingFor', () => {
+  const repo = {
+    findOne: jest.fn(),
+    save: jest.fn((entry: QueueEntry) => Promise.resolve(entry)),
+  };
+  let service: QueueEntriesService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        QueueEntriesService,
+        { provide: getRepositoryToken(QueueEntry), useValue: repo },
+        { provide: getRepositoryToken(Visit), useValue: {} },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+      ],
+    }).compile();
+    service = module.get(QueueEntriesService);
+  });
+
+  it('calls the patient back to the waiting list with nobody serving them', async () => {
+    // Arrange
+    repo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: QueueEntryStatus.IN_SERVICE,
+      startedAt: new Date(),
+      servedById: 'd1',
+    });
+
+    // Act
+    const entry = await service.returnToWaitingFor(
+      'v1',
+      Department.OUTPATIENT_CLINIC,
+    );
+
+    // Assert
+    expect(repo.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          visitId: 'v1',
+          department: Department.OUTPATIENT_CLINIC,
+          status: QueueEntryStatus.IN_SERVICE,
+        },
+      }),
+    );
+    expect(entry).toMatchObject({
+      status: QueueEntryStatus.CALLED,
+      startedAt: null,
+      servedById: null,
+    });
+  });
+
+  it('does nothing when that stage is not in service', async () => {
+    // Arrange
+    repo.findOne.mockResolvedValue(null);
+
+    // Act
+    const entry = await service.returnToWaitingFor(
+      'v1',
+      Department.OUTPATIENT_CLINIC,
+    );
+
+    // Assert
+    expect(entry).toBeNull();
+    expect(repo.save).not.toHaveBeenCalled();
   });
 });

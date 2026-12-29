@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { UserRole } from 'common/enums/userRoles.enum';
+import { Department } from 'common/enums/department.enum';
 import { AdmissionsService } from 'src/admissions/admissions.service';
 import { VisitIntenentsEnum } from 'src/queue/enums/visit-type.enum';
 import { QueueEntriesService } from 'src/queue/queue-entries.service';
@@ -22,6 +23,7 @@ const consultations = { findEditable: jest.fn(), findOne: jest.fn() };
 const queueEntries = {
   routeFromDoctor: jest.fn(),
   completeCurrentFor: jest.fn(),
+  returnToWaitingFor: jest.fn(),
 };
 const doctor = { id: 'd1', role: UserRole.DOCTOR };
 
@@ -125,5 +127,36 @@ describe('ConsultationLifecycleService', () => {
         cancellationReason: 'Patient left',
       }),
     );
+  });
+
+  it("puts the patient back on the department's waiting list when the consultation is cancelled", async () => {
+    // Arrange
+    consultations.findEditable.mockResolvedValue({
+      ...consultation(ConsultationStatus.IN_PROGRESS),
+      visitId: 'v1',
+      department: Department.OUTPATIENT_CLINIC,
+    });
+
+    // Act
+    await service.cancel('c1', doctor);
+
+    // Assert
+    expect(queueEntries.returnToWaitingFor).toHaveBeenCalledWith(
+      'v1',
+      Department.OUTPATIENT_CLINIC,
+    );
+  });
+
+  it('leaves the queue alone for a consultation without a visit', async () => {
+    // Arrange
+    consultations.findEditable.mockResolvedValue(
+      consultation(ConsultationStatus.IN_PROGRESS),
+    );
+
+    // Act
+    await service.cancel('c1', doctor);
+
+    // Assert
+    expect(queueEntries.returnToWaitingFor).not.toHaveBeenCalled();
   });
 });

@@ -222,6 +222,21 @@ export class QueueEntriesService {
     return this.complete(entry.id);
   }
 
+  async returnToWaitingFor(
+    visitId: string,
+    department: Department,
+  ): Promise<QueueEntry | null> {
+    const entry = await this.entries.findOne({
+      where: { visitId, department, status: QueueEntryStatus.IN_SERVICE },
+      order: { sequenceNumber: 'ASC' },
+    });
+    if (!entry) return null;
+    entry.status = QueueEntryStatus.CALLED;
+    entry.startedAt = null;
+    entry.servedById = null;
+    return this.entries.save(entry);
+  }
+
   async appendIntents(
     visitId: string,
     intents: VisitIntenentsEnum[],

@@ -102,6 +102,12 @@ export class ConsultationLifecycleService {
     consultation.completedAt = new Date();
     consultation.cancellationReason = reason?.trim() || null;
     await this.consultationsRepository.save(consultation);
+    if (consultation.visitId) {
+      await this.queueEntries.returnToWaitingFor(
+        consultation.visitId,
+        consultation.department,
+      );
+    }
     return this.consultations.findOne(id);
   }
 
