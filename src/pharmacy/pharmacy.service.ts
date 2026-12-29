@@ -276,7 +276,9 @@ export class PharmacyService extends BaseCrudService<Prescription> {
       );
     }
     if (!prescription.items.some((line) => STILL_DUE.includes(line.status))) {
-      throw new BadRequestException('Nothing is still due on this prescription');
+      throw new BadRequestException(
+        'Nothing is still due on this prescription',
+      );
     }
 
     const closedById = RequestContext.getCurrentUserId() ?? null;

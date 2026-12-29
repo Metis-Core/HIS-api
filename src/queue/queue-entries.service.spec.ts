@@ -133,3 +133,135 @@ describe('QueueEntriesService.returnToWaitingFor', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 });
+
+describe('QueueEntriesService.startConsultationStage', () => {
+  const repo = {
+    findOne: jest.fn(),
+    find: jest.fn(),
+    create: jest.fn((value: Partial<QueueEntry>) => value),
+    save: jest.fn((value: QueueEntry | QueueEntry[]) =>
+      Promise.resolve(
+        Array.isArray(value)
+          ? value.map((row) => ({ ...row, id: 'e-new' }))
+          : value,
+      ),
+    ),
+  };
+  const visits = { findOne: jest.fn() };
+  const events = { emit: jest.fn() };
+  const stage = (status: QueueEntryStatus) => ({
+    id: 'e2',
+    visitId: 'v1',
+    department: Department.OUTPATIENT_CLINIC,
+    status,
+    servedById: null,
+    startedAt: null,
+    visit: { patientId: 'p1' },
+  });
+  let service: QueueEntriesService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        QueueEntriesService,
+        { provide: getRepositoryToken(QueueEntry), useValue: repo },
+        { provide: getRepositoryToken(Visit), useValue: visits },
+        { provide: EventEmitter2, useValue: events },
+      ],
+    }).compile();
+    service = module.get(QueueEntriesService);
+  });
+
+  it.each([QueueEntryStatus.WAITING, QueueEntryStatus.CALLED])(
+    'starts a %s consultation stage, served by the doctor',
+    async (status) => {
+      // Arrange
+      repo.findOne.mockResolvedValue(stage(status));
+
+      // Act
+      const entry = await service.startConsultationStage(
+        'v1',
+        Department.OUTPATIENT_CLINIC,
+        'd1',
+      );
+
+      // Assert
+      expect(entry).toMatchObject({
+        status: QueueEntryStatus.IN_SERVICE,
+        servedById: 'd1',
+      });
+      expect(entry?.startedAt).toBeInstanceOf(Date);
+      expect(repo.save).toHaveBeenCalledTimes(1);
+      expect(events.emit).toHaveBeenCalledWith(
+        'queue.entry.started',
+        expect.anything(),
+      );
+    },
+  );
+
+  it('adds the consultation stage to a visit without one, then starts it', async () => {
+    // Arrange
+    repo.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      ...stage(QueueEntryStatus.WAITING),
+      id: 'e-new',
+    });
+    repo.find.mockResolvedValue([{ sequenceNumber: 2 }]);
+    visits.findOne.mockResolvedValue({ id: 'v1', priority: 5 });
+
+    // Act
+    const entry = await service.startConsultationStage(
+      'v1',
+      Department.OUTPATIENT_CLINIC,
+      'd1',
+    );
+
+    // Assert
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        visitId: 'v1',
+        department: Department.OUTPATIENT_CLINIC,
+        status: QueueEntryStatus.WAITING,
+        sequenceNumber: 3,
+      }),
+    );
+    expect(entry).toMatchObject({
+      id: 'e-new',
+      status: QueueEntryStatus.IN_SERVICE,
+      servedById: 'd1',
+    });
+  });
+
+  it('leaves a stage already in service alone', async () => {
+    // Arrange
+    repo.findOne.mockResolvedValue({
+      ...stage(QueueEntryStatus.IN_SERVICE),
+      servedById: 'd1',
+    });
+
+    // Act
+    const entry = await service.startConsultationStage(
+      'v1',
+      Department.OUTPATIENT_CLINIC,
+      'd1',
+    );
+
+    // Assert
+    expect(entry?.status).toBe(QueueEntryStatus.IN_SERVICE);
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('leaves the queue alone for a department with no consultation stage', async () => {
+    // Act
+    const entry = await service.startConsultationStage(
+      'v1',
+      Department.INPATIENT_WARD,
+      'd1',
+    );
+
+    // Assert
+    expect(entry).toBeNull();
+    expect(repo.findOne).not.toHaveBeenCalled();
+  });
+});

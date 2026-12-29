@@ -31,10 +31,17 @@ import {
   resolveCheckInCategory,
 } from './journey/visit-priority';
 import { isOpenStatus } from './queue-entries.service';
+import { consultationStageIntent } from './journey/consultation-stage';
+import { RequestContext } from 'core/request-context/request-context';
 
 const UNIQUE_VIOLATION = '23505';
 const EMERGENCY_NUMBER_ATTEMPTS = 3;
 import { BaseCrudService } from '../../common/services/crud.service';
+
+interface SeenBy {
+  doctorId: string;
+  department: Department;
+}
 
 @Injectable()
 export class VisitsService extends BaseCrudService<Visit> {
@@ -50,8 +57,33 @@ export class VisitsService extends BaseCrudService<Visit> {
     super(visitsRepository);
   }
 
-  override async create(
+  override create(
     entity: CreateVisitDTO & { handler: string },
+  ): Promise<Visit> {
+    return this.checkIn(entity, null);
+  }
+
+  openWalkIn(
+    patientId: string,
+    doctorId: string,
+    department: Department,
+  ): Promise<Visit> {
+    return this.checkIn(
+      {
+        patientId,
+        visitType: VisitTypeEnum.WALK_IN,
+        triage: false,
+        consultation: true,
+        preferredDoctorId: doctorId,
+        handler: RequestContext.getCurrentUserId() ?? '',
+      },
+      consultationStageIntent(department) ? { doctorId, department } : null,
+    );
+  }
+
+  private async checkIn(
+    entity: CreateVisitDTO & { handler: string },
+    seenBy: SeenBy | null,
   ): Promise<Visit> {
     const { patientId, visitType, insuranceVerification, handler } = entity;
     const intents = planCheckIn(entity);
@@ -97,7 +129,7 @@ export class VisitsService extends BaseCrudService<Visit> {
     );
 
     await this.queueEntriesRepository.save(
-      this.checkInEntries(visit, handler, intents),
+      this.checkInEntries(visit, handler, intents, seenBy),
     );
 
     this.events.emit(
@@ -224,6 +256,7 @@ export class VisitsService extends BaseCrudService<Visit> {
     visit: Visit,
     handler: string,
     intents: readonly VisitIntenentsEnum[],
+    seenBy: SeenBy | null,
   ): QueueEntry[] {
     const now = new Date();
     const visitId = visit.id;
@@ -245,6 +278,14 @@ export class VisitsService extends BaseCrudService<Visit> {
         status: QueueEntryStatus.WAITING,
         priority: visit.priority,
         sequenceNumber: index + 2,
+        ...(seenBy &&
+          intent === VisitIntenentsEnum.CONSULTATION && {
+            department: seenBy.department,
+            status: QueueEntryStatus.IN_SERVICE,
+            servedById: seenBy.doctorId,
+            calledAt: now,
+            startedAt: now,
+          }),
       }),
     );
     return [reception, ...next];

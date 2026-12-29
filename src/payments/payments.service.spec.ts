@@ -280,7 +280,11 @@ describe('PaymentsService', () => {
 
       await service.reducePrescriptionChargesToDispensed('rx1', [
         { ...amoxicillin, dispensedQuantity: 10 },
-        { prescriptionItemId: 'pi2', name: 'Paracetamol', dispensedQuantity: 0 },
+        {
+          prescriptionItemId: 'pi2',
+          name: 'Paracetamol',
+          dispensedQuantity: 0,
+        },
       ]);
 
       expect(repository.save).toHaveBeenCalledWith([
@@ -301,7 +305,11 @@ describe('PaymentsService', () => {
       stored([charge({ referenceItemId: null })]);
 
       await service.reducePrescriptionChargesToDispensed('rx1', [
-        { prescriptionItemId: 'pi9', name: 'Ceftriaxone', dispensedQuantity: 0 },
+        {
+          prescriptionItemId: 'pi9',
+          name: 'Ceftriaxone',
+          dispensedQuantity: 0,
+        },
         { ...amoxicillin, dispensedQuantity: 5 },
       ]);
 
