@@ -3,6 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { In, MoreThan, Repository } from 'typeorm';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
+import { PasswordPolicyService } from 'common/security/password-policy.service';
 import { PasswordService } from 'common/services/password.service';
 import { Notification } from 'src/notifications/entities/notification.entity';
 import { NotificationPriority } from 'src/notifications/enums/notification-priority.enum';
@@ -32,6 +33,7 @@ const listener = new PasswordResetRequestedListener(
   new UsersService(
     usersRepository as unknown as Repository<User>,
     {} as PasswordService,
+    {} as PasswordPolicyService,
     emitter,
   ),
   notificationsService,

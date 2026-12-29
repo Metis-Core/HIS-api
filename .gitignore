@@ -58,3 +58,6 @@ core/database/scripts/create-admin.ts
 
 # Local lab attachment storage (L8); production uses ATTACHMENTS_DIR outside the repo
 /storage/
+
+# Deploy secrets
+api.env

@@ -1,6 +1,7 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Repository } from 'typeorm';
 import { AccountStatus } from 'common/enums/userStatus.enum';
+import { PasswordPolicyService } from 'common/security/password-policy.service';
 import { PasswordService } from 'common/services/password.service';
 import { User } from 'src/users/entities/user.entity';
 import { UsersService } from 'src/users/users.service';
@@ -18,6 +19,7 @@ const service = new PasswordResetRequestsService(
   new UsersService(
     usersRepository as unknown as Repository<User>,
     {} as PasswordService,
+    {} as PasswordPolicyService,
     events as unknown as EventEmitter2,
   ),
   events as unknown as EventEmitter2,

@@ -101,6 +101,19 @@ describe('AuthController', () => {
     });
   });
 
+  it('publishes the password policy to anyone as just the length bounds', () => {
+    // Arrange
+    const method = 'policy';
+    // Act
+    const isPublic = metadataOf(IS_PUBLIC_KEY, method);
+    const policy = controller.policy();
+    // Assert
+    expect(isPublic).toBe(true);
+    expect(Object.keys(policy).sort()).toEqual(['maxLength', 'minLength']);
+    expect(policy.minLength).toBeGreaterThanOrEqual(12);
+    expect(policy.maxLength).toBe(128);
+  });
+
   it('keeps only profile, password change and sign-out open with a temporary password', () => {
     // Arrange
     const open = ['me', 'changePassword', 'logout'];

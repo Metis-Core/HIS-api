@@ -13,6 +13,7 @@ export type DatabaseEnv = {
   DB_NAME?: string;
   DB_SYNCHRONIZE?: string;
   DB_RUN_MIGRATIONS?: string;
+  DB_SSL?: string;
 };
 
 const REQUIRED_KEYS = [
@@ -47,6 +48,7 @@ export function buildDataSourceOptions(
     username: env.DB_USERNAME,
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
+    ssl: env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
     synchronize: env.DB_SYNCHRONIZE === 'true',
     migrationsRun: env.DB_RUN_MIGRATIONS !== 'false',
     logging:

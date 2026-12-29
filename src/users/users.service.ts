@@ -13,6 +13,7 @@ import { Department } from 'common/enums/department.enum';
 import { AccountStatus } from 'common/enums/userStatus.enum';
 import { UserRole } from 'common/enums/userRoles.enum';
 import { PasswordService } from 'common/services/password.service';
+import { PasswordPolicyService } from 'common/security/password-policy.service';
 import { containsPattern } from 'common/utils/like-pattern';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
@@ -29,12 +30,21 @@ export class UsersService extends BaseCrudService<User> {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly passwordService: PasswordService,
+    private readonly passwordPolicy: PasswordPolicyService,
     private readonly events: EventEmitter2,
   ) {
     super(usersRepository);
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(
+    createUserDto: CreateUserDto,
+    options: { trustedProvisioning?: boolean } = {},
+  ): Promise<User> {
+    await this.passwordPolicy.assertAcceptable(
+      createUserDto.password,
+      { username: createUserDto.username, email: createUserDto.email },
+      options,
+    );
     return this.persistUser({
       email: createUserDto.email,
       username: createUserDto.username,
@@ -92,6 +102,10 @@ export class UsersService extends BaseCrudService<User> {
     const { role: previousRole, status: previousStatus } = user;
 
     if (updateUserDto.password) {
+      await this.passwordPolicy.assertAcceptable(updateUserDto.password, {
+        username: updateUserDto.username ?? user.username,
+        email: updateUserDto.email ?? user.email,
+      });
       user.passwordHash = await this.passwordService.hash(
         updateUserDto.password,
       );
@@ -150,11 +164,11 @@ export class UsersService extends BaseCrudService<User> {
     if (!user || !(await this.verifyPassword(user, currentPassword))) {
       throw new BadRequestException('Current password is incorrect');
     }
-    if (currentPassword === newPassword) {
-      throw new BadRequestException(
-        'New password must differ from the current password',
-      );
-    }
+    await this.passwordPolicy.assertAcceptable(
+      newPassword,
+      { username: user.username, email: user.email },
+      { currentPasswordHash: user.passwordHash },
+    );
 
     user.passwordHash = await this.passwordService.hash(newPassword);
     user.passwordLastChangedAt = new Date();

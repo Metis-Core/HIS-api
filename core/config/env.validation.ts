@@ -81,6 +81,10 @@ export class EnvironmentVariablesDTO {
   DB_RUN_MIGRATIONS?: string;
 
   @IsOptional()
+  @IsIn(['true', 'false'], { message: 'DB_SSL must be true or false' })
+  DB_SSL?: string;
+
+  @IsOptional()
   @IsInt({ message: 'THROTTLE_AUTH_LIMIT must be an integer' })
   @Min(1)
   THROTTLE_AUTH_LIMIT?: number;

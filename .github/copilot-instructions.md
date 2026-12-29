@@ -24,6 +24,7 @@ common/
   enums/             shared enums (department, gender, userRoles, userStatus)
   interfaces/        authenticated-user, jwt-payload
   response-format/   shared response/pagination shape
+  security/          password rules (password-policy.ts, shared with the web app), PasswordPolicyService (breach check, personal-detail and reuse checks), common-passwords.ts
   services/           crud.service.ts (BaseCrudService), password.service.ts
 core/
   config/            configuration.ts
